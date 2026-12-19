@@ -1,0 +1,15 @@
+/* Design system: valores do JSON de referência. Altere a identidade visual só aqui. */
+@font-face { font-family: Inter; src: url(../fonts/inter.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+:root {
+  color-scheme: light;
+  --primary: #0862C9; --primary-dark: #064A9B; --primary-light: #E7F0FC; --secondary: #14213D;
+  --bg: #F5F7FC; --surface: #FFFFFF; --surface-2: #F0F3F9; --border: #E1E7F0;
+  --text: #17233D; --text-2: #64748B; --text-muted: #94A3B8;
+  --success: #16A36A; --warning: #F59E0B; --danger: #DC3545; --sponsored: #64748B; --sponsored-bg: #E9EEF5;
+  --font: Inter, Arial, sans-serif;
+  --fs-xs: 12px; --fs-sm: 14px; --fs-base: 16px; --fs-lg: 18px; --fs-xl: 22px; --fs-2xl: 28px; --fs-3xl: 36px;
+  --xs: 4px; --sm: 8px; --md: 12px; --lg: 16px; --xl: 24px; --xxl: 32px; --xxxl: 48px;
+  --r-sm: 6px; --r-btn: 8px; --r-md: 10px; --r-lg: 14px; --r-xl: 18px; --r-pill: 999px;
+  --sh-card: 0 2px 8px rgba(20, 40, 80, .04); --sh-header: 0 2px 8px rgba(20, 40, 80, .03); --sh-hover: 0 5px 18px rgba(20, 40, 80, .09);
+  --max: 1440px; --header-h: 86px; --nav-h: 52px; --pad: 24px; --gap: 24px;
+}

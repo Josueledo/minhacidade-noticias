@@ -1,0 +1,55 @@
+/* Componentes reutilizáveis: funções que recebem dados e devolvem HTML. */
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const plural = (n, one, many) => `${n.toLocaleString("pt-BR")} ${n === 1 ? one : many}`;
+const initials = (s) => String(s || "").split(/\s+/).filter((w) => /^[A-Za-zÀ-ÿ]/.test(w) && w.length > 2).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "?";
+const paragraphs = (t) => String(t || "").split(/\n+/).filter((p) => p.trim()).map((p) => `<p>${esc(p)}</p>`).join("");
+const timeAgo = (t) => {
+  const m = Math.max(0, Math.round((Date.now() - t) / 6e4));
+  if (m < 1) return "Agora"; if (m < 60) return `Há ${m} min`; if (m < 1440) return `Há ${Math.floor(m / 60)} h`;
+  return m < 2880 ? "Ontem" : new Date(t).toLocaleDateString("pt-BR", { day: "numeric", month: "long" });
+};
+const fullDate = (t) => new Date(t).toLocaleString("pt-BR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const localDate = (s) => { const [y, m, d] = String(s).split("-").map(Number); return new Date(y, (m || 1) - 1, d || 1); };
+const eventDate = (s) => localDate(s).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+const commentCount = (n) => n.comments || 0;
+
+const UI = {
+  img: (src, cls = "", alt = "") => `<img class="${cls}" src="${esc(src)}" alt="${esc(alt)}" loading="lazy">`,
+  cover: (x) => `<img class="cover" src="${esc(x.image)}" data-full="${esc(x.id)}" alt="">`,
+  badge: (text, cls = "") => `<span class="badge ${cls}">${esc(text)}</span>`,
+  logo: (ad, cls = "") => `<span class="logo ${cls}" style="background:${/^#[0-9a-f]{6}$/i.test(ad.color) ? ad.color : "#14213D"}" aria-hidden="true">${esc(initials(ad.business))}</span>`,
+  date: (s) => { const d = localDate(s); return `<span class="date"><strong>${d.getDate()}</strong>${d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}</span>`; },
+  empty: (title, text, action = "") => `<div class="card empty"><h2>${title}</h2><p>${text}</p>${action}</div>`,
+  pageHead: (title, text, action = "") => `<header class="page-head"><div><h1>${title}</h1>${text ? `<p>${text}</p>` : ""}</div>${action}</header>`,
+  chips: (key, items, active) => `<div class="chips" role="group" aria-label="Filtros">${items.map((c) => `<button class="chip" data-act="filter" data-key="${key}" data-value="${esc(c)}" aria-pressed="${c === active}">${esc(c)}</button>`).join("")}</div>`,
+
+  hero: (n) => `<section class="hero"><img src="${esc(n.image)}" data-full="${esc(n.id)}" alt="">
+    ${UI.badge(n.category, "solid")}<h1><a href="#noticia-${esc(n.id)}">${esc(n.title)}</a></h1><p>${esc(n.description)}</p>
+    <div class="meta"><span>${icon("clock", 14)}${timeAgo(n.createdAt)}</span><span>${icon("comment", 14)}${plural(commentCount(n), "comentário", "comentários")}</span></div></section>`,
+
+  newsCard: (n) => `<article class="card news"><div class="news-body">${UI.badge(n.category)}
+    <h3><a href="#noticia-${esc(n.id)}">${esc(n.title)}</a></h3><p class="desc">${esc(n.description)}</p>
+    <div class="meta"><span>${icon("clock", 14)}${timeAgo(n.createdAt)}</span><span>${icon("comment", 14)}${plural(commentCount(n), "comentário", "comentários")}</span>
+    <button data-act="share" data-id="${esc(n.id)}">${icon("share", 14)}Compartilhar</button></div></div>${UI.img(n.image, "news-img")}</article>`,
+
+  adCard: (a) => `<article class="card news sponsored" aria-label="Conteúdo patrocinado"><div class="news-body">
+    <div class="biz">${UI.logo(a)}<b>${esc(a.business)}</b>${UI.badge("Patrocinado", "ads")}</div>
+    <h3><a href="#anuncio-${esc(a.id)}">${esc(a.headline)}</a></h3><p class="desc">${esc(a.description)}</p>
+    <a class="btn sm" href="#anuncio-${esc(a.id)}">${esc(a.cta || "Saiba mais")}</a></div>${UI.img(a.image, "news-img")}</article>`,
+
+  eventCard: (e) => `<article class="card event">${UI.date(e.date)}<div>${UI.badge(e.category)}<h3><a href="#evento-${esc(e.id)}">${esc(e.title)}</a></h3><p>${esc(e.description)}</p>
+    <div class="meta"><span>${icon("clock", 15)}${esc(e.time)}</span><span>${icon("pin", 15)}${esc(e.place)}</span><span>${icon("ticket", 15)}${esc(e.price)}</span></div></div>${UI.img(e.image, "news-img")}</article>`,
+  eventMini: (e) => `<a class="mini" href="#evento-${esc(e.id)}">${UI.date(e.date)}<span><b>${esc(e.title)}</b>${esc(e.time)} · ${esc(e.place)}</span></a>`,
+  classifiedCard: (c) => `<article class="card tile">${UI.img(c.image)}<div>${UI.badge(c.type)}<h3><a href="#classificado-${esc(c.id)}">${esc(c.title)}</a></h3><span class="price">${esc(c.price)}</span>
+    <div class="meta"><span>${icon("pin", 14)}${esc(c.neighborhood)}</span><span>${icon("clock", 14)}${timeAgo(c.createdAt)}</span></div></div></article>`,
+  jobCard: (j) => `<article class="card job"><div><h3>${esc(j.title)}</h3><div class="meta"><span>${icon("city", 15)}${esc(j.company)}</span><span>${icon("pin", 15)}${esc(j.neighborhood)}</span><span>${icon("money", 15)}${esc(j.salary)}</span></div></div>
+    ${UI.badge(j.type)}<p>${esc(j.description)}</p><p>Currículos para <b style="color:var(--text)">${esc(j.contact)}</b></p></article>`,
+
+  /* Intercala um patrocinado a cada três notícias. */
+  feed: (news, ads) => { let k = 0; return `<div class="feed">${news.map((n, i) => UI.newsCard(n) + (i % 3 === 1 && ads[k] ? UI.adCard(ads[k++]) : "")).join("")}</div>`; },
+  rank: (items) => `<ol class="rank" style="list-style:none;margin:0;padding:0">${items.map((n, i) => `<li><b>${i + 1}</b><a href="#noticia-${esc(n.id)}">${esc(n.title)}</a>${UI.img(n.image)}</li>`).join("")}</ol>`,
+  facts: (list) => `<div class="facts">${list.map(([k, v]) => `<div>${k}<b>${esc(v)}</b></div>`).join("")}</div>`,
+};
+
+const CITY_ART = `<svg viewBox="0 0 180 96" aria-hidden="true"><path fill="#E7F0FC" d="M0 0h180v96H0z"/><circle cx="142" cy="24" r="10" fill="#fff"/><path fill="#BBD5F5" d="M0 60 34 38l30 20 34-26 40 28 42-18v54H0z"/><path fill="#7FB0EA" d="M14 52h20v44H14zM112 44h22v52h-22zM148 56h20v40h-20z"/><path fill="#0862C9" d="M40 62h22v34H40zM90 58h18v38H90z"/><path fill="#064A9B" d="M66 50h20v46H66zM66 50l10-18 10 18z"/><path fill="#fff" d="M73 76a3 3 0 0 1 6 0v20h-6zM74 57h4v6h-4zM45 68h4v5h-4zM53 68h4v5h-4zM45 78h4v5h-4zM53 78h4v5h-4zM95 64h3v5h-3zM101 64h3v5h-3zM95 74h3v5h-3zM101 74h3v5h-3zM118 52h3v5h-3zM125 52h3v5h-3zM118 62h3v5h-3zM125 62h3v5h-3zM19 60h3v5h-3zM26 60h3v5h-3zM153 64h3v5h-3zM160 64h3v5h-3z"/><path fill="#14213D" d="M0 92h180v4H0z"/></svg>`;
+const BRAND = `<svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="12" fill="#0862C9"/><path fill="#fff" d="M22 8c-7 0-12 5-12 12 0 8 12 17 12 17s12-9 12-17c0-7-5-12-12-12z"/><path fill="#0862C9" d="M16 26v-8h4v8zM21 26V14h4v12zM26 26v-6h3v6z"/></svg><span><b>Minha<i>Cidade</i></b><small>Notícias</small></span>`;

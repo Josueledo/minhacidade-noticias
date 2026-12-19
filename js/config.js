@@ -1,0 +1,32 @@
+/* Configuração do portal. É o único arquivo que precisa mudar para trocar cidade, contatos ou projeto do Firebase. */
+const SITE = {
+  demo: false,
+  name: "MinhaCidade Notícias",
+  city: "Carlos Chagas",
+  /* Deixe vazio o que ainda não existe: o portal esconde o contato. */
+  newsroomEmail: "", newsroomPhone: "",
+  salesEmail: "", salesPhone: "",
+};
+
+/* Firebase: Configurações do projeto > Seus apps > Configuração do SDK.
+   Esses valores são públicos por natureza. Quem protege os dados são as regras em firestore.rules. */
+const FIREBASE_CONFIG = {
+  apiKey: "",
+  authDomain: "",
+  projectId: "",
+  appId: "",
+};
+
+const CATEGORIES = [
+  { name: "Cidade", icon: "city" },
+  { name: "Trânsito", icon: "car" },
+  { name: "Saúde", icon: "health" },
+  { name: "Educação", icon: "school" },
+  { name: "Esporte", icon: "sport" },
+  { name: "Cultura", icon: "culture" },
+  { name: "Economia", icon: "money" },
+  { name: "Comunidade", icon: "users" },
+];
+
+/* Fotos prontas oferecidas no editor (só na demonstração). */
+const GALLERY = [];
