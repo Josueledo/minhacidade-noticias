@@ -29,6 +29,10 @@ Todos entram pela mesma tela (**Entrar**). Quem tem o UID na coleção `admins` 
 - Administrador sai sozinho após 1 hora sem uso.
 - Ao mudar os termos ou a política (`js/account.js`), atualize `termsVersion` em `js/config.js`.
 
+## Publicar uma mudança
+
+Ao alterar arquivos em `js/` ou `css/`, troque também o número `?v=` em `index.html`. Sem isso, o leitor pode ver a versão antiga por alguns minutos.
+
 ## Arquivos
 
 - `js/config.js`: nome, cidade, contatos, editorias e Firebase
