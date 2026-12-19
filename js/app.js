@@ -10,7 +10,9 @@ let current = "";
 function go(hash) { if (location.hash.slice(1) === hash) render(); else location.hash = hash; }
 function toast(text) { $("toast").innerHTML = icon("check", 18) + esc(text); $("toast").hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { $("toast").hidden = true; }, 3000); }
 function closeMenus() { document.querySelectorAll(".menu").forEach((m) => { m.hidden = true; }); document.querySelectorAll("[data-menu]").forEach((b) => b.setAttribute("aria-expanded", "false")); }
-function closeDrawer() { $("drawer").hidden = true; document.body.style.overflow = ""; }
+let drawerTimer;
+/* O menu mobile desliza ao abrir e fechar; só some de vez (hidden) depois da animação. */
+function closeDrawer() { const d = $("drawer"); if (d.hidden) return; d.classList.remove("open"); document.body.style.overflow = ""; clearTimeout(drawerTimer); drawerTimer = setTimeout(() => { d.hidden = true; }, 330); }
 function confirmBox(title, text, action) {
   const d = $("dialog"); d.innerHTML = `<form method="dialog"><h2>${title}</h2><p>${text}</p><div class="actions"><button class="btn sec" value="no">Cancelar</button><button class="btn danger" value="yes">${action}</button></div></form>`;
   d.returnValue = "no"; d.showModal(); return new Promise((ok) => { d.onclose = () => ok(d.returnValue === "yes"); });
@@ -77,9 +79,13 @@ addEventListener("resize", () => document.querySelectorAll(".side").forEach((s) 
 
 const actions = {
   menu(b) { const m = $(b.dataset.menu), open = m.hidden; closeMenus(); m.hidden = !open; b.setAttribute("aria-expanded", open); if (open && b.dataset.menu === "notif") { state.seen = Date.now(); store.set("mc-seen", state.seen); b.querySelector(".dot")?.remove(); } },
-  drawer() { $("drawer").innerHTML = Shell.drawer($("drawer").dataset.nav); $("drawer").hidden = false; document.body.style.overflow = "hidden"; $("drawer").querySelector("[data-act=drawer-close]").focus(); },
+  drawer() {
+    const d = $("drawer"); clearTimeout(drawerTimer); d.innerHTML = Shell.drawer(d.dataset.nav);
+    [...d.querySelector("nav").children].forEach((el, i) => el.style.setProperty("--i", Math.min(i, 12)));
+    d.hidden = false; void d.offsetWidth; d.classList.add("open"); document.body.style.overflow = "hidden"; d.querySelector("[data-act=drawer-close]").focus({ preventScroll: true });
+  },
   "drawer-close": closeDrawer,
-  "search-toggle"() { $("search").classList.toggle("open"); if ($("search").classList.contains("open")) $("q").focus(); },
+  "search-toggle"(b) { const on = $("search").classList.toggle("open"); b.setAttribute("aria-expanded", on); if (on) $("q").focus({ preventScroll: true }); },
   async more(b) { state.limit += 8; if (DB.hasMore()) { b.disabled = true; try { await DB.loadMore(); } catch (e) { toast("Não foi possível carregar mais"); } } render(true); },
   retry() { render(); },
   filter(b) { const { key, value } = b.dataset; if (key === "cat") return go(value === "Todas" ? "noticias" : `noticias-${catSlug(value)}`); state.filters[key] = value; render(true); },

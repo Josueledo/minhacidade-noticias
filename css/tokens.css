@@ -6,6 +6,8 @@
   --bg: #F5F7FC; --surface: #FFFFFF; --surface-2: #F0F3F9; --border: #E1E7F0;
   --text: #17233D; --text-2: #64748B; --text-muted: #94A3B8;
   --success: #16A36A; --warning: #F59E0B; --danger: #DC3545; --sponsored: #64748B; --sponsored-bg: #E9EEF5;
+  --civic: #0F2C6E; --civic-accent: #FF8A96;
+  --cat: var(--primary); --cat-light: var(--primary-light); --cat-dark: var(--primary-dark); /* padrão; as categorias vêm de js/categories.js */
   --font: Inter, Arial, sans-serif;
   --fs-xs: 12px; --fs-sm: 14px; --fs-base: 16px; --fs-lg: 18px; --fs-xl: 22px; --fs-2xl: 28px; --fs-3xl: 36px;
   --xs: 4px; --sm: 8px; --md: 12px; --lg: 16px; --xl: 24px; --xxl: 32px; --xxxl: 48px;

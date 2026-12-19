@@ -10,6 +10,26 @@ const catSlug = (s) => norm(s).replace(/[^a-z]+/g, "-");
 const backLink = (href, text) => `<a class="back" href="#${href}">${icon("left", 18)}${text}</a>`;
 const notFound = (href) => ({ html: UI.empty("Conteúdo não encontrado", "Ele pode ter sido removido ou ainda não foi publicado.", `<a class="btn" href="#${href}">Voltar</a>`), nav: href });
 
+/* Utilidade Pública: dados em UTILITY (config.js). */
+const tel = (n) => /^\d{2,3}$/.test(n) ? `tel:${n}` : `tel:+55${n.replace(/\D/g, "")}`;
+const phoneLink = (n, cls = "") => `<a class="phone ${cls}" href="${tel(n)}">${cls === "big" ? icon("phone", 16) : ""}${n}</a>`;
+const utilidade = () => { const u = UTILITY, p = u.police, f = u.pharmacy;
+  return `<section class="util" aria-labelledby="util-t" data-cat="comunidade">
+  <header class="util-head"><div><span class="kicker">Serviço ao cidadão · ${SITE.city} · MG</span><h2 id="util-t">Utilidade Pública</h2></div><a href="#noticias-cidade">Ver avisos da cidade ${icon("right", 14)}</a></header>
+  <div class="police"><div><span class="kicker">${icon("shield", 14)}Segurança pública · Polícia Militar de Minas Gerais (PMMG)</span><h3>${p.title}</h3><p>${p.text}</p></div>
+    <div class="police-btns">${p.buttons.map(([l, n, t]) => `<a class="pbtn ${t}" href="${tel(n)}"><small>${l}</small><b>${n}</b></a>`).join("")}</div></div>
+  <div class="util-grid">
+    <section class="util-col"><h3 class="util-title">${UI.catIcon("comunidade", 16, "sm", "cross")}Farmácia em Destaque / Plantão</h3>
+      <div class="pharm"><span class="note">${f.note}</span><h4>${f.name}</h4><p>${icon("pin", 16)}${f.address}</p><p>${icon("clock", 16)}${f.schedule}</p>${phoneLink(f.phone, "big")}</div>
+      <h4 class="util-sub">Farmácias no centro de ${SITE.city}</h4>${f.list.map(([n, a, t]) => `<div class="util-row"><span><b>${n}</b><small>${a}</small></span>${phoneLink(t)}</div>`).join("")}</section>
+    <section class="util-col"><h3 class="util-title">${UI.catIcon("comunidade", 16, "sm", "phone")}Telefones úteis — ${SITE.city} - MG</h3>
+      ${u.phones.map(([n, d, t]) => `<div class="util-row"><span><b>${n}</b><small>${d}</small></span>${phoneLink(t)}</div>`).join("")}</section>
+    <section class="util-col"><h3 class="util-title">${UI.catIcon("comunidade", 16, "sm", "bus")}Rodoviária e ônibus</h3>
+      ${u.buses.map(([r, c, h]) => `<div class="bus"><b>${r}</b><small>${c}</small><span>${h}</span></div>`).join("")}
+      <div class="bus"><b>${u.station[0]}</b><small>${u.station[1]}</small></div></section>
+  </div></section>`;
+};
+
 const Pages = {
   inicio() {
     const all = getNews(), hero = all.find((n) => n.featured) || all[0], rest = all.filter((n) => n !== hero), shown = rest.slice(0, state.limit);
@@ -19,13 +39,13 @@ const Pages = {
   noticias(cat) {
     const names = CATEGORIES.map((c) => c.name), active = names.find((n) => catSlug(n) === cat) || "Todas";
     const list = getNews().filter((n) => active === "Todas" || n.category === active);
-    return { nav: "noticias", side: active, html: UI.pageHead("Notícias", `O que acontece em ${SITE.city}, bairro a bairro.`) + UI.chips("cat", ["Todas", ...names], active) +
+    return { nav: "noticias", side: active, html: UI.pageHead("Notícias", `O que acontece em ${SITE.city}, bairro a bairro.`, "", "noticias") + UI.chips("cat", ["Todas", ...names], active, "noticias") +
       (list.length ? UI.feed(list.slice(0, state.limit), getAds()) + moreButton(list.length) : UI.empty(`Nada publicado em ${esc(active)}`, "Escolha outra editoria para continuar lendo.")) };
   },
   noticia(id) {
     const n = DB.get("news", id); if (!n || (n.status === "rascunho" && !isAdmin())) return notFound("noticias");
     const cs = DB.all("comments").filter((c) => c.newsId === id && c.approved).sort(byDate), rel = getNews().filter((x) => x.id !== id).sort((a, b) => (b.category === n.category) - (a.category === n.category) || byDate(a, b)).slice(0, 2);
-    return { nav: "noticias", side: n.category, title: n.title, html: `${backLink("noticias", "Notícias")}<article class="card article">${UI.badge(n.category, "solid")} ${n.status === "rascunho" ? UI.badge("Rascunho", "draft") : ""}
+    return { nav: "noticias", side: n.category, title: n.title, html: `${backLink("noticias", "Notícias")}<article class="card article" data-cat="${catKey(n.category)}">${UI.badge(n.category, "solid", n.category)} ${n.status === "rascunho" ? UI.badge("Rascunho", "draft") : ""}
       <h1>${esc(n.title)}</h1><p class="lead">${esc(n.description)}</p><div class="bar"><div class="meta"><span>Por ${esc(n.author)}</span>${n.fromReader ? UI.badge("Enviado por leitor") : ""}<span>${icon("clock", 15)}${fullDate(n.createdAt)}</span></div>
       <div class="actions">${isAdmin() ? `<a class="btn sec sm" href="#painel-news-${esc(id)}">${icon("edit", 16)}Editar</a>` : ""}<button class="btn sec sm" data-act="share" data-id="${esc(id)}">${icon("share", 16)}Compartilhar</button></div></div>
       ${UI.cover(n)}<div class="text">${paragraphs(n.body)}</div></article>
@@ -36,36 +56,35 @@ const Pages = {
   },
   anuncio(id) {
     const a = DB.get("ads", id); if (!a || (a.status === "rascunho" && !isAdmin())) return notFound("inicio");
-    return { title: a.headline, html: `${backLink("inicio", "Início")}<article class="card article"><div class="biz">${UI.logo(a, "lg")}<b>${esc(a.business)}</b>${UI.badge("Patrocinado", "ads")}</div><h1>${esc(a.headline)}</h1><p class="lead">${esc(a.description)}</p>${UI.cover(a)}<div class="text">${paragraphs(a.body)}</div>
+    return { title: a.headline, html: `${backLink("inicio", "Início")}<article class="card article" data-cat="publicidade"><div class="biz">${UI.logo(a, "lg")}<b>${esc(a.business)}</b>${UI.badge("Patrocinado", "", "publicidade")}</div><h1>${esc(a.headline)}</h1><p class="lead">${esc(a.description)}</p>${UI.cover(a)}<div class="text">${paragraphs(a.body)}</div>
       ${UI.facts([["Telefone", a.phone], ["Endereço", a.address]])}<p style="font-size:var(--fs-sm)">Conteúdo pago, produzido pelo anunciante. Não representa a opinião do ${SITE.name}.</p></article>` };
   },
   eventos() {
     const f = state.filters.ev || "Todos", list = getEvents();
-    return { nav: "eventos", html: UI.pageHead("Eventos", `Agenda de ${SITE.city} para os próximos dias.`) + UI.promo("evento", "wide") + UI.chips("ev", ["Todos", ...new Set(list.map((e) => e.category))], f) +
+    return { nav: "eventos", html: UI.pageHead("Eventos", `Agenda de ${SITE.city} para os próximos dias.`, "", "eventos") + UI.promo("evento", "wide") + UI.chips("ev", ["Todos", ...new Set(list.map((e) => e.category))], f, "eventos") +
       (list.filter((e) => f === "Todos" || e.category === f).map(UI.eventCard).join("") || UI.empty("Nenhum evento previsto", "Assim que a agenda for atualizada, os eventos aparecem aqui.")) };
   },
   evento(id) {
     const e = DB.get("events", id); if (!e || (e.status === "rascunho" && !isAdmin())) return notFound("eventos");
-    return { nav: "eventos", title: e.title, html: `${backLink("eventos", "Eventos")}<article class="card article">${UI.badge(e.category, "solid")}<h1>${esc(e.title)}</h1>${UI.cover(e)}<div class="text">${paragraphs(e.description)}</div>${UI.facts([["Data", eventDate(e.date)], ["Horário", e.time], ["Local", e.place], ["Entrada", e.price]])}</article>` };
+    return { nav: "eventos", title: e.title, html: `${backLink("eventos", "Eventos")}<article class="card article" data-cat="eventos">${UI.badge(e.category, "solid", "eventos")}<h1>${esc(e.title)}</h1>${UI.cover(e)}<div class="text">${paragraphs(e.description)}</div>${UI.facts([["Data", eventDate(e.date)], ["Horário", e.time], ["Local", e.place], ["Entrada", e.price]])}</article>` };
   },
   comunidade() {
     const list = getNews().filter((n) => n.category === "Comunidade");
-    return { nav: "comunidade", html: UI.pageHead("Comunidade", "Iniciativas dos moradores e serviços úteis no dia a dia.") +
-      `<section class="card"><h2 class="side-title">Telefones úteis</h2><div class="services">${[["190", "Polícia Militar"], ["192", "SAMU"], ["193", "Bombeiros"], ["199", "Defesa Civil"], ["180", "Central da Mulher"], ["188", "CVV, apoio emocional"]].map(([a, b]) => `<div><strong>${a}</strong>${b}</div>`).join("")}</div></section>
-      <div class="section-head"><h2>Histórias da comunidade</h2></div>` + (list.length ? UI.feed(list, getAds()) : UI.empty("Nenhuma história publicada", "As notícias da editoria Comunidade aparecem aqui.")) };
+    return { nav: "comunidade", html: UI.pageHead("Comunidade", "Iniciativas dos moradores e serviços úteis no dia a dia.", "", "comunidade") + utilidade() +
+      `<div class="section-head"><h2>Histórias da comunidade</h2></div>` + (list.length ? UI.feed(list, getAds()) : UI.empty("Nenhuma história publicada", "As notícias da editoria Comunidade aparecem aqui.")) };
   },
   classificados() {
     const f = state.filters.cl || "Todos", list = live("classifieds").sort(byDate);
-    return { nav: "classificados", html: UI.pageHead("Classificados", "Compra e venda entre moradores da cidade.") + UI.promo("classificado", "wide") + UI.chips("cl", ["Todos", ...new Set(list.map((c) => c.type))], f) +
+    return { nav: "classificados", html: UI.pageHead("Classificados", "Compra e venda entre moradores da cidade.", "", "classificados") + UI.promo("classificado", "wide") + UI.chips("cl", ["Todos", ...new Set(list.map((c) => c.type))], f, "classificados") +
       (list.length ? `<div class="grid">${list.filter((c) => f === "Todos" || c.type === f).map(UI.classifiedCard).join("")}</div>` : UI.empty("Nenhum anúncio no momento", "Novos classificados aparecem aqui.")) };
   },
   classificado(id) {
     const c = DB.get("classifieds", id); if (!c || (c.status === "rascunho" && !isAdmin())) return notFound("classificados");
-    return { nav: "classificados", title: c.title, html: `${backLink("classificados", "Classificados")}<article class="card article">${UI.badge(c.type, "solid")}<h1>${esc(c.title)}</h1><span class="price" style="font-size:var(--fs-2xl)">${esc(c.price)}</span>${UI.cover(c)}<div class="text">${paragraphs(c.description)}</div>${UI.facts([["Bairro", c.neighborhood], ["Contato", c.contact], ["Publicado", timeAgo(c.createdAt)]])}</article>` };
+    return { nav: "classificados", title: c.title, html: `${backLink("classificados", "Classificados")}<article class="card article" data-cat="classificados">${UI.badge(c.type, "solid", "classificados")}<h1>${esc(c.title)}</h1><span class="price" style="font-size:var(--fs-2xl)">${esc(c.price)}</span>${UI.cover(c)}<div class="text">${paragraphs(c.description)}</div>${UI.facts([["Bairro", c.neighborhood], ["Contato", c.contact], ["Publicado", timeAgo(c.createdAt)]])}</article>` };
   },
   empregos() {
     const f = state.filters.jb || "Todas", list = live("jobs").sort(byDate);
-    return { nav: "empregos", html: UI.pageHead("Empregos", `${plural(list.length, "vaga aberta", "vagas abertas")} em ${SITE.city}.`) + UI.promo("vaga", "wide") + UI.chips("jb", ["Todas", ...new Set(list.map((j) => j.type))], f) +
+    return { nav: "empregos", html: UI.pageHead("Empregos", `${plural(list.length, "vaga aberta", "vagas abertas")} em ${SITE.city}.`, "", "empregos") + UI.promo("vaga", "wide") + UI.chips("jb", ["Todas", ...new Set(list.map((j) => j.type))], f, "empregos") +
       (list.filter((j) => f === "Todas" || j.type === f).map(UI.jobCard).join("") || UI.empty("Nenhuma vaga aberta", "Novas vagas aparecem aqui.")) };
   },
   busca() {
@@ -79,7 +98,7 @@ const Pages = {
       (groups.map(([t, l, r]) => `<div class="section-head"><h2>${t}</h2></div>${r(l)}`).join("") || (q ? UI.empty("Nada encontrado", "Confira a grafia ou tente uma palavra mais geral.") : "")) };
   },
   sobre: () => ({ nav: "mais", html: UI.pageHead("Sobre o portal", "") + `<article class="card article"><div class="prose" style="margin:0"><p class="lead">O ${SITE.name} cobre o que muda a vida de quem mora em ${SITE.city}: trânsito, saúde, escola, cultura e economia dos bairros.</p>
-    <h2>Como trabalhamos</h2><p>A redação publica as notícias e revisa tudo o que os leitores enviam. Nenhuma notícia ou comentário de leitor aparece sem aprovação, e o que veio de leitor é identificado.</p><h2>Conteúdo patrocinado</h2><p>Anúncios aparecem sempre com o selo ${UI.badge("Patrocinado", "ads")} e nunca são apresentados como notícia.</p>
+    <h2>Como trabalhamos</h2><p>A redação publica as notícias e revisa tudo o que os leitores enviam. Nenhuma notícia ou comentário de leitor aparece sem aprovação, e o que veio de leitor é identificado.</p><h2>Conteúdo patrocinado</h2><p>Anúncios aparecem sempre com o selo ${UI.badge("Patrocinado", "", "publicidade")} e nunca são apresentados como notícia.</p>
     ${contact("Fale com a redação", SITE.newsroomEmail, SITE.newsroomPhone)}</div></article>` }),
   anuncie: () => ({ nav: "mais", html: UI.pageHead("Anuncie no portal", "Divulgue sua empresa para toda a cidade.") + `<div class="grid">${[["news", "Post patrocinado", "Aparece entre as notícias do feed, com selo de identificação e página própria."], ["tag", "Classificados e vagas", "Classificado é combinado pelo WhatsApp. A vaga você envia pelo site."], ["calendar", "Evento em destaque", "Seu evento na agenda da cidade e na lista de próximos eventos."]].map(([i, t, d]) => `<section class="card" style="color:var(--text-2)"><span style="color:var(--primary)">${icon(i, 28)}</span><h2 style="font-size:var(--fs-lg);margin:10px 0 4px">${t}</h2><p style="font-size:var(--fs-sm)">${d}</p></section>`).join("")}</div>
     ${SITE.salesEmail || SITE.salesPhone ? `${UI.promo("anuncio", "wide")}<section class="card"><div class="prose">${contact("Fale com o comercial", SITE.salesEmail, SITE.salesPhone)}</div></section>` : ""}` }),
@@ -88,10 +107,11 @@ const contact = (title, mail, phone) => mail || phone ? `<h2>${title}</h2><p>${[
 const moreButton = (total) => total > state.limit || DB.hasMore() ? `<button class="btn sec more" data-act="more">Carregar mais notícias</button>` : "";
 
 /* ---------- Estrutura comum ---------- */
-const NAV = [["inicio", "Início", "home"], ["noticias", "Notícias", "news"], ["eventos", "Eventos", "calendar"], ["comunidade", "Comunidade", "users"], ["classificados", "Classificados", "tag"], ["empregos", "Empregos", "briefcase"], ["publicar", "Publicar", "send"]];
+/* [rota, rótulo, ícone, categoria]. A categoria define a cor do indicador (ver categories.js). */
+const NAV = [["inicio", "Início", "home", "marca"], ["noticias", "Notícias", "news", "noticias"], ["eventos", "Eventos", "calendar", "eventos"], ["comunidade", "Comunidade", "users", "comunidade"], ["classificados", "Classificados", "tag", "classificados"], ["empregos", "Empregos", "briefcase", "empregos"], ["publicar", "Publicar", "send", "marca"]];
 const MORE = [["sobre", "Sobre o portal", "info"], ["anuncie", "Anuncie aqui", "megaphone"], ["privacidade", "Privacidade", "shield"], ["termos", "Termos de uso", "info"]];
 const menuLink = ([h, t, i]) => `<a class="menu-item" href="#${h}">${icon(i, 18)}${t}</a>`;
-const sideLink = ([h, t, i], on) => `<a class="side-link" href="#${h}" ${on ? 'aria-current="page"' : ""}>${icon(i, 18)}${t}</a>`;
+const sideLink = ([h, t, i, c], on) => `<a class="side-link" href="#${h}"${c ? ` data-cat="${c}"` : ""} ${on ? 'aria-current="page"' : ""}>${c ? UI.catIcon(c, 15, "sm", i) : icon(i, 18)}${t}</a>`;
 const logoutItem = `<button class="menu-item" data-act="logout">${icon("logout", 18)}Sair</button>`;
 const profileItems = () => !state.user ? menuLink(["entrar", "Entrar", "lock"]) + menuLink(["cadastro", "Criar conta", "user"])
   : (isAdmin() ? menuLink(["painel", "Painel do administrador", "grid"]) + menuLink(["painel-news-novo", "Nova notícia", "plus"]) : menuLink(["publicar", "Publicar", "send"])) + menuLink(["conta", "Minha conta", "user"]) + logoutItem;
@@ -107,13 +127,13 @@ const Shell = {
     <div class="pop profile"><button class="profile-btn" data-act="menu" data-menu="profile" aria-expanded="false" aria-label="Perfil"><i class="avatar" style="font-style:normal">${u ? (u.admin ? "AD" : esc(initials(u.name))) : icon("user", 20)}</i><span>${u ? (u.admin ? "Admin" : esc(u.name.split(" ")[0] || "Conta")) : "Visitante"}</span>${icon("down", 16)}</button>
     <div class="menu" id="profile" hidden><div class="menu-head"><b>${u ? esc(u.name) : "Visitante"}</b>${u ? esc(u.email) : "Você está lendo sem conta"}</div>${profileItems()}</div></div></div></div>`;
   },
-  nav: (active) => `<div class="wrap"><ul>${NAV.map(([h, t]) => `<li><a class="nav-item" href="#${h}" ${active === h ? 'aria-current="page"' : ""}>${t}</a></li>`).join("")}<li class="pop"><button class="nav-item" data-act="menu" data-menu="mais" aria-expanded="false" ${active === "mais" ? 'aria-current="page"' : ""}>Mais${icon("down", 16)}</button><div class="menu" id="mais" hidden>${MORE.map(menuLink).join("")}</div></li></ul></div>`,
-  left: (side) => `<aside class="side" aria-label="Editorias"><nav class="card side-nav"><h2>Editorias</h2>${CATEGORIES.map((c) => sideLink([`noticias-${catSlug(c.name)}`, c.name, c.icon], c.name === side)).join("")}</nav>
+  nav: (active) => `<div class="wrap"><ul>${NAV.map(([h, t, , c]) => `<li><a class="nav-item" href="#${h}" data-cat="${c}" ${active === h ? 'aria-current="page"' : ""}>${t}</a></li>`).join("")}<li class="pop"><button class="nav-item" data-cat="marca" data-act="menu" data-menu="mais" aria-expanded="false" ${active === "mais" ? 'aria-current="page"' : ""}>Mais${icon("down", 16)}</button><div class="menu" id="mais" hidden>${MORE.map(menuLink).join("")}</div></li></ul></div>`,
+  left: (side) => `<aside class="side" aria-label="Editorias"><nav class="card side-nav"><h2>Editorias</h2>${CATEGORIES.map((c) => sideLink([`noticias-${catSlug(c.name)}`, c.name, c.icon, catKey(c.name)], c.name === side)).join("")}</nav>
     ${UI.promo("anuncio", "slim")}
     <section class="card about">${CITY_ART}<div><h2>${SITE.city}</h2>Notícias locais feitas por quem vive a cidade.<br><a href="#sobre">Sobre o portal</a></div></section></aside>`,
   right: () => `<aside class="side" aria-label="Destaques"><section class="card"><h2 class="side-title">Principais Notícias</h2>${getNews().length ? UI.rank(getNews().sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 3)) : "As mais lidas aparecem aqui."}</section>
     <section class="card"><h2 class="side-title">Próximos Eventos<a href="#eventos">Ver todos</a></h2>${getEvents().slice(0, 3).map(UI.eventMini).join("") || "Nenhum evento previsto."}</section>
-    <section class="promo big">${UI.badge("Publicidade")}<h2>Sua marca em destaque na cidade</h2><p>Banners e posts patrocinados para o comércio local, sempre identificados.</p><a class="btn sec sm" href="#anuncie">Ver formatos</a></section></aside>`,
+    <section class="promo big">${UI.badge("Publicidade", "", "publicidade")}<h2>Sua marca em destaque na cidade</h2><p>Banners e posts patrocinados para o comércio local, sempre identificados.</p><a class="btn sec sm" href="#anuncie">Ver formatos</a></section></aside>`,
   drawer: (active) => `<div role="dialog" aria-label="Menu" aria-modal="true"><header><a class="brand" href="#inicio">${BRAND}</a><button class="icon-btn" data-act="drawer-close" aria-label="Fechar menu">${icon("x", 24)}</button></header><nav>${NAV.map((n) => sideLink(n, n[0] === active)).join("")}${MORE.map((n) => sideLink(n)).join("")}
-    <h2>Editorias</h2>${CATEGORIES.map((c) => sideLink([`noticias-${catSlug(c.name)}`, c.name, c.icon])).join("")}<h2>${state.user ? "Sua conta" : "Acesso"}</h2>${profileItems()}</nav></div>`,
+    <h2>Editorias</h2>${CATEGORIES.map((c) => sideLink([`noticias-${catSlug(c.name)}`, c.name, c.icon, catKey(c.name)])).join("")}<h2>${state.user ? "Sua conta" : "Acesso"}</h2>${profileItems()}</nav></div>`,
 };
