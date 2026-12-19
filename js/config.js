@@ -4,8 +4,8 @@ const SITE = {
   name: "MinhaCidade Notícias",
   city: "Carlos Chagas",
   /* Deixe vazio o que ainda não existe: o portal esconde o contato. */
-  newsroomEmail: "", newsroomPhone: "",
-  salesEmail: "", salesPhone: "",
+  newsroomEmail: "", newsroomPhone: "(33) 98871-1659",
+  salesEmail: "", salesPhone: "(33) 98871-1659",
 };
 
 /* Firebase: Configurações do projeto > Seus apps > Configuração do SDK.
