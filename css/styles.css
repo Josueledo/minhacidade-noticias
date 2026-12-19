@@ -156,3 +156,5 @@ dialog { border: 0; border-radius: var(--r-lg); padding: var(--xl); max-width: 4
 }
 .link { color: var(--primary); font-weight: 600; font-size: var(--fs-sm); min-height: 44px; } .btn:disabled { opacity: .6; cursor: default; }
 @media (max-width: 767px) { .comment .actions { grid-column: 1 / -1; } }
+@media (min-width: 768px) and (max-width: 1023px) { .layout.admin .side-nav { flex-wrap: wrap; width: auto; } }
+@media (max-width: 767px) { .layout.admin .side { scrollbar-width: none; } .layout.admin .side::-webkit-scrollbar { display: none; } }
