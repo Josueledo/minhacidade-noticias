@@ -15,15 +15,15 @@ const commentCount = (n) => n.comments || 0;
 
 const waLink = (text) => `https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent(text)}`;
 const PROMOS = {
-  anuncio: ["Anuncie aqui!", "Divulgue sua empresa para toda a cidade.", "Quero anunciar", "Olá! Quero anunciar minha empresa no portal."],
-  classificado: ["Anuncie seu classificado", "Quer vender, alugar ou trocar? Fale com a gente e publicamos para você.", "Anunciar classificado", "Olá! Quero publicar um classificado no portal."],
-  vaga: ["Divulgue sua vaga", "Sua empresa está contratando? Publicamos a vaga para a cidade toda.", "Divulgar vaga", "Olá! Quero divulgar uma vaga de emprego no portal."],
-  evento: ["Divulgue seu evento", "Coloque seu evento na agenda da cidade.", "Divulgar evento", "Olá! Quero divulgar um evento no portal."],
+  anuncio: ["Anuncie aqui!", "Divulgue sua empresa para toda a cidade.", "Quero anunciar", "#publicar-anuncio"],
+  classificado: ["Anuncie seu classificado", "Quer vender, alugar ou trocar? Fale com a gente e publicamos para você.", "Anunciar classificado", waLink("Olá! Quero publicar um classificado no portal.")],
+  vaga: ["Divulgue sua vaga", "Sua empresa está contratando? Envie a vaga e publicamos depois de revisar.", "Divulgar vaga", "#publicar-vaga"],
+  evento: ["Divulgue seu evento", "Envie os dados e ele entra na agenda da cidade depois da revisão.", "Divulgar evento", "#publicar-evento"],
 };
 
 const UI = {
-  /* Card azul que leva o interessado ao WhatsApp comercial. */
-  promo: (kind, cls = "") => { const [t, d, b, msg] = PROMOS[kind]; return `<section class="promo ${cls}"><div><h2>${t}</h2><p>${d}</p></div><a class="btn sec sm" href="${esc(waLink(msg))}" target="_blank" rel="noopener noreferrer">${brandIcon("whatsapp", 16)}${b}</a></section>`; },
+  /* Card azul. Só classificado vai para o WhatsApp; o resto é enviado dentro do site. */
+  promo: (kind, cls = "") => { const [t, d, b, url] = PROMOS[kind], wa = !url.startsWith("#"); return `<section class="promo ${cls}"><div><h2>${t}</h2><p>${d}</p></div><a class="btn sec sm" href="${esc(url)}" ${wa ? `target="_blank" rel="noopener noreferrer"` : ""}>${wa ? brandIcon("whatsapp", 16) : ""}${b}</a></section>`; },
   img: (src, cls = "", alt = "") => `<img class="${cls}" src="${esc(src)}" alt="${esc(alt)}" loading="lazy">`,
   cover: (x) => `<img class="cover" src="${esc(x.image)}" data-full="${esc(x.id)}" alt="">`,
   badge: (text, cls = "") => `<span class="badge ${cls}">${esc(text)}</span>`,

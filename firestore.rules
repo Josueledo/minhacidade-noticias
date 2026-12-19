@@ -15,7 +15,19 @@ service cloud.firestore {
     function recent(ms) { return ms is int && ms > request.time.toMillis() - 600000 && ms < request.time.toMillis() + 600000; }
     function userDoc(uid) { return /databases/$(db)/documents/users/$(uid); }
     // O nome exibido tem que ser o do cadastro de quem envia.
-    function myName(name) { return name == get(userDoc(request.auth.uid)).data.name; }
+    function myName(name) {
+      let u = get(userDoc(request.auth.uid)).data;
+      return name == u.name && 'cpf' in u;
+    }
+    // Confere os dois dígitos verificadores do CPF (só números).
+    function n(c, i) { return int(c[i:i + 1]); }
+    function cpfOk(c) {
+      let a = n(c, 0) * 10 + n(c, 1) * 9 + n(c, 2) * 8 + n(c, 3) * 7 + n(c, 4) * 6 + n(c, 5) * 5 + n(c, 6) * 4 + n(c, 7) * 3 + n(c, 8) * 2;
+      let b = n(c, 0) * 11 + n(c, 1) * 10 + n(c, 2) * 9 + n(c, 3) * 8 + n(c, 4) * 7 + n(c, 5) * 6 + n(c, 6) * 5 + n(c, 7) * 4 + n(c, 8) * 3 + n(c, 9) * 2;
+      return c.matches('^[0-9]{11}$') && !c.matches('^(0+|1+|2+|3+|4+|5+|6+|7+|8+|9+)$')
+        && a * 10 % 11 % 10 == n(c, 9) && b * 10 % 11 % 10 == n(c, 10);
+    }
+    function changed(f) { return data().diff(resource.data).affectedKeys().hasAny([f]); }
 
     // Papel de administrador: só muda pelo console do Firebase.
     match /admins/{uid} { allow get: if isMe(uid); }
@@ -24,18 +36,21 @@ service cloud.firestore {
     match /users/{uid} {
       allow get: if isMe(uid);
       allow create: if isMe(uid)
-        && data().keys().hasOnly(['name', 'createdAt', 'consentAt', 'consentVersion'])
-        && text(data().name, 2, 40) && text(data().consentVersion, 1, 20)
+        && data().keys().hasOnly(['name', 'cpf', 'createdAt', 'consentAt', 'consentVersion'])
+        && cpfOk(data().cpf) && text(data().name, 2, 40) && text(data().consentVersion, 1, 20)
         && data().createdAt == request.time && data().consentAt == request.time;
       // Os horários do último envio funcionam como limite: 1 notícia a cada 5 min e 1 comentário a cada 30 s.
       allow update: if isMe(uid)
-        && data().diff(resource.data).affectedKeys().hasOnly(['name', 'lastPostAt', 'lastCommentAt'])
-        && text(data().name, 2, 40)
+        && data().diff(resource.data).affectedKeys().hasOnly(['name', 'cpf', 'consentAt', 'consentVersion', 'lastPostAt', 'lastCommentAt'])
+        && text(data().name, 2, 40) && text(data().consentVersion, 1, 20)
+        // O CPF só pode ser informado uma vez.
+        && (!changed('cpf') || (!('cpf' in resource.data) && cpfOk(data().cpf)))
+        && (!changed('consentAt') || data().consentAt == request.time)
         && waited('lastPostAt', 300) && waited('lastCommentAt', 30);
       allow delete: if isMe(uid);
     }
     function waited(field, seconds) {
-      return !data().diff(resource.data).affectedKeys().hasAny([field])
+      return !changed(field)
         || (data()[field] == request.time
             && (!(field in resource.data) || request.time > resource.data[field] + duration.value(seconds, 's')));
     }
@@ -53,15 +68,36 @@ service cloud.firestore {
     match /images/{id}      { allow get: if true;  allow write: if isAdmin(); }
     match /drafts/{id}      { allow read, write: if isAdmin(); }
 
-    // Notícias enviadas por leitores: só o autor e o administrador enxergam.
+    // Notícias, eventos, vagas e anúncios enviados por leitores: só o autor e o administrador enxergam.
+    function category(c) { return c in ['Cidade', 'Trânsito', 'Saúde', 'Educação', 'Esporte', 'Cultura', 'Economia', 'Comunidade']; }
+    function only(fields) { return data().keys().hasOnly(['uid', 'author', 'kind', 'createdAt', 'status'].concat(fields)); }
+    function newsOk() {
+      return only(['title', 'description', 'body', 'category', 'image'])
+        && text(data().title, 10, 110) && text(data().description, 10, 220) && text(data().body, 50, 8000)
+        && category(data().category) && jpeg(data().image, 100000);
+    }
+    function eventOk() {
+      return only(['title', 'date', 'time', 'place', 'price', 'category', 'image', 'description'])
+        && text(data().title, 1, 90) && data().date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && data().time.matches('^[0-9]{2}:[0-9]{2}$')
+        && text(data().place, 1, 120) && text(data().price, 1, 30) && text(data().description, 1, 4000)
+        && category(data().category) && jpeg(data().image, 100000);
+    }
+    function jobOk() {
+      return only(['title', 'company', 'type', 'salary', 'neighborhood', 'description', 'contact'])
+        && text(data().title, 1, 80) && text(data().company, 1, 120) && text(data().type, 1, 30) && text(data().salary, 1, 120)
+        && text(data().neighborhood, 1, 120) && text(data().description, 1, 4000) && text(data().contact, 1, 120);
+    }
+    function adOk() {
+      return only(['business', 'color', 'headline', 'description', 'image', 'cta', 'body', 'phone', 'address'])
+        && text(data().business, 1, 50) && data().color.matches('^#[0-9a-fA-F]{6}$') && text(data().headline, 1, 90)
+        && text(data().description, 1, 180) && text(data().cta, 1, 24) && text(data().body, 1, 4000)
+        && text(data().phone, 1, 120) && text(data().address, 1, 120) && jpeg(data().image, 100000);
+    }
     match /submissions/{id} {
       allow read: if resource.data.uid == request.auth.uid || isAdmin();
       allow create: if verified() && isMe(data().uid)
-        && data().keys().hasOnly(['uid', 'author', 'title', 'description', 'body', 'category', 'image', 'createdAt', 'status'])
         && data().status == 'pendente' && myName(data().author) && recent(data().createdAt)
-        && text(data().title, 10, 110) && text(data().description, 10, 220) && text(data().body, 50, 8000)
-        && data().category in ['Cidade', 'Trânsito', 'Saúde', 'Educação', 'Esporte', 'Cultura', 'Economia', 'Comunidade']
-        && jpeg(data().image, 100000)
+        && ((data().kind == 'news' && newsOk()) || (data().kind == 'events' && eventOk()) || (data().kind == 'jobs' && jobOk()) || (data().kind == 'ads' && adOk()))
         && getAfter(userDoc(request.auth.uid)).data.lastPostAt == request.time;
       allow update: if isAdmin();
       allow delete: if isMe(resource.data.uid) || isAdmin();

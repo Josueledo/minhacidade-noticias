@@ -81,7 +81,7 @@ const Pages = {
   sobre: () => ({ nav: "mais", html: UI.pageHead("Sobre o portal", "") + `<article class="card article"><div class="prose" style="margin:0"><p class="lead">O ${SITE.name} cobre o que muda a vida de quem mora em ${SITE.city}: trânsito, saúde, escola, cultura e economia dos bairros.</p>
     <h2>Como trabalhamos</h2><p>A redação publica as notícias e revisa tudo o que os leitores enviam. Nenhuma notícia ou comentário de leitor aparece sem aprovação, e o que veio de leitor é identificado.</p><h2>Conteúdo patrocinado</h2><p>Anúncios aparecem sempre com o selo ${UI.badge("Patrocinado", "ads")} e nunca são apresentados como notícia.</p>
     ${contact("Fale com a redação", SITE.newsroomEmail, SITE.newsroomPhone)}</div></article>` }),
-  anuncie: () => ({ nav: "mais", html: UI.pageHead("Anuncie no portal", "Divulgue sua empresa para toda a cidade.") + `<div class="grid">${[["news", "Post patrocinado", "Aparece entre as notícias do feed, com selo de identificação e página própria."], ["tag", "Classificados e vagas", "Seu produto, imóvel ou vaga publicado pela nossa equipe na seção certa."], ["calendar", "Evento em destaque", "Seu evento na agenda da cidade e na lista de próximos eventos."]].map(([i, t, d]) => `<section class="card" style="color:var(--text-2)"><span style="color:var(--primary)">${icon(i, 28)}</span><h2 style="font-size:var(--fs-lg);margin:10px 0 4px">${t}</h2><p style="font-size:var(--fs-sm)">${d}</p></section>`).join("")}</div>
+  anuncie: () => ({ nav: "mais", html: UI.pageHead("Anuncie no portal", "Divulgue sua empresa para toda a cidade.") + `<div class="grid">${[["news", "Post patrocinado", "Aparece entre as notícias do feed, com selo de identificação e página própria."], ["tag", "Classificados e vagas", "Classificado é combinado pelo WhatsApp. A vaga você envia pelo site."], ["calendar", "Evento em destaque", "Seu evento na agenda da cidade e na lista de próximos eventos."]].map(([i, t, d]) => `<section class="card" style="color:var(--text-2)"><span style="color:var(--primary)">${icon(i, 28)}</span><h2 style="font-size:var(--fs-lg);margin:10px 0 4px">${t}</h2><p style="font-size:var(--fs-sm)">${d}</p></section>`).join("")}</div>
     ${SITE.salesEmail || SITE.salesPhone ? `${UI.promo("anuncio", "wide")}<section class="card"><div class="prose">${contact("Fale com o comercial", SITE.salesEmail, SITE.salesPhone)}</div></section>` : ""}` }),
 };
 const contact = (title, mail, phone) => mail || phone ? `<h2>${title}</h2><p>${[mail, phone].filter(Boolean).map(esc).join(" · ")}</p>` : "";
@@ -94,7 +94,7 @@ const menuLink = ([h, t, i]) => `<a class="menu-item" href="#${h}">${icon(i, 18)
 const sideLink = ([h, t, i], on) => `<a class="side-link" href="#${h}" ${on ? 'aria-current="page"' : ""}>${icon(i, 18)}${t}</a>`;
 const logoutItem = `<button class="menu-item" data-act="logout">${icon("logout", 18)}Sair</button>`;
 const profileItems = () => !state.user ? menuLink(["entrar", "Entrar", "lock"]) + menuLink(["cadastro", "Criar conta", "user"])
-  : (isAdmin() ? menuLink(["painel", "Painel do administrador", "grid"]) + menuLink(["painel-news-novo", "Nova notícia", "plus"]) : menuLink(["publicar", "Enviar notícia", "send"])) + menuLink(["conta", "Minha conta", "user"]) + logoutItem;
+  : (isAdmin() ? menuLink(["painel", "Painel do administrador", "grid"]) + menuLink(["painel-news-novo", "Nova notícia", "plus"]) : menuLink(["publicar", "Publicar", "send"])) + menuLink(["conta", "Minha conta", "user"]) + logoutItem;
 
 const Shell = {
   header() {

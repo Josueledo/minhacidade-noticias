@@ -22,7 +22,7 @@ function resolve(hash) {
     if (!isAdmin()) return state.user ? notFound("inicio") : Pages.entrar();
     const admin = (title, side, html) => ({ layout: "admin", title, left: Admin.side(side), html });
     if (!r[0] || r[0] === "dashboard") return admin("Dashboard", "dashboard", Admin.dashboard());
-    if (r[0] === "enviadas") return admin("Enviadas", "enviadas", r[1] ? Admin.editor("news", "novo", r[1]) : Admin.inbox());
+    if (r[0] === "enviadas") return admin("Enviadas", "enviadas", r[1] ? Admin.editor(kindOf(DB.get("submissions", r[1]) || {}), "novo", r[1]) : Admin.inbox());
     const type = SCHEMA[r[0]] ? r[0] : "news", id = r.slice(1).join("-");
     if (r[0] === "comments") return { layout: "admin", title: "Comentários", left: Admin.side("comments"), html: Admin.comments() };
     return { layout: "admin", title: "Painel", left: Admin.side(type), html: id ? Admin.editor(type, id) : Admin.list(type) };
@@ -57,7 +57,7 @@ function afterDraw(hash) {
 function draw(keepScroll) {
   const hash = location.hash.slice(1) || "inicio", changed = hash !== current;
   if (changed) { state.limit = 9; if (hash !== "busca" && current) state.q = ""; if (state.draft && hash !== state.draft.route) state.draft = null; }
-  if (changed && ["publicar"].includes(hash)) state.back = hash; if (changed && hash.startsWith("noticia-")) state.back = hash;
+  if (changed && hash.startsWith("publicar")) state.back = hash; if (changed && hash.startsWith("noticia-")) state.back = hash;
   current = hash;
   if (["entrar", "cadastro"].includes(hash) && state.user) return go(isAdmin() ? "painel" : "conta");
   const p = resolve(hash), layout = p.layout || "";
@@ -98,14 +98,14 @@ const actions = {
   async "reset-mine"() { try { await DB.resetPassword(state.user.email); toast("Enviamos o link para o seu e-mail"); } catch (e) { toast("Não foi possível enviar agora"); } },
   async resend(b) { b.disabled = true; try { await DB.resend(); toast("Link enviado de novo"); } catch (e) { toast("Aguarde alguns minutos para pedir outro link"); } },
   async "check-verified"() { try { state.user = await DB.recheck(); } catch (e) { /* sem conexão */ } if (state.user.verified) toast("E-mail confirmado"); else toast("Ainda não recebemos a confirmação"); render(); },
-  async "del-sub"(b) { if (!await confirmBox("Excluir este envio?", "Se a notícia já foi publicada, ela continua no portal.", "Excluir")) return; try { await DB.delSubmission(b.dataset.id); toast("Envio excluído"); } catch (e) { toast("Não foi possível excluir"); } render(true); },
+  async "del-sub"(b) { if (!await confirmBox("Excluir este envio?", "Se já foi publicado, continua no portal.", "Excluir")) return; try { await DB.delSubmission(b.dataset.id); toast("Envio excluído"); } catch (e) { toast("Não foi possível excluir"); } render(true); },
   async "export-data"(b) { b.disabled = true; try { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(await DB.myData(), null, 2)], { type: "application/json" })); a.download = "meus-dados.json"; a.click(); toast("Arquivo baixado"); } catch (e) { toast("Não foi possível baixar agora"); } b.disabled = false; },
   "delete-account"() {
     const d = $("dialog"); d.innerHTML = `<form id="delete-form" novalidate class="form"><div><h2>Excluir sua conta?</h2><p>Apagamos seu cadastro, seus envios e comentários. Não dá para desfazer.</p></div>${input("d-pass", "Digite sua senha para confirmar", "password", "current-password")}<p class="err" role="alert" hidden></p><div class="actions" style="margin:0"><button type="button" class="btn sec" data-act="close-dialog">Cancelar</button><button class="btn danger">Excluir conta</button></div></form>`; d.onclose = null; d.showModal();
   },
   "close-dialog"() { $("dialog").close(); },
   reject(b) {
-    const d = $("dialog"); d.innerHTML = `<form id="reject-form" data-id="${esc(b.dataset.id)}" novalidate class="form"><div><h2>Recusar notícia?</h2><p>Ela não será publicada. Quem enviou vê o motivo em Minha conta.</p></div><div class="field"><label for="r-why">Motivo (opcional)</label><textarea id="r-why" rows="3" maxlength="300"></textarea></div><p class="err" role="alert" hidden></p><div class="actions" style="margin:0"><button type="button" class="btn sec" data-act="close-dialog">Cancelar</button><button class="btn danger">Recusar</button></div></form>`; d.onclose = null; d.showModal();
+    const d = $("dialog"); d.innerHTML = `<form id="reject-form" data-id="${esc(b.dataset.id)}" novalidate class="form"><div><h2>Recusar envio?</h2><p>Não será publicado. Quem enviou vê o motivo em Minha conta.</p></div><div class="field"><label for="r-why">Motivo (opcional)</label><textarea id="r-why" rows="3" maxlength="300"></textarea></div><p class="err" role="alert" hidden></p><div class="actions" style="margin:0"><button type="button" class="btn sec" data-act="close-dialog">Cancelar</button><button class="btn danger">Recusar</button></div></form>`; d.onclose = null; d.showModal();
   },
   async days(b) { state.filters.days = +b.dataset.days; try { await DB.loadStats(state.filters.days); } catch (e) { toast("Não foi possível carregar"); } render(true); },
   async approve(b) { b.disabled = true; try { await DB.approve(b.dataset.id); toast("Comentário aprovado"); } catch (e) { toast("Não foi possível aprovar"); } render(true); },
@@ -135,25 +135,25 @@ document.addEventListener("submit", async (e) => {
     touch(true); toast("Você entrou"); go(isAdmin() ? (current.startsWith("painel") ? current : "painel") : current.startsWith("painel") ? "conta" : state.back || "conta"); state.back = "";
   }
   if (f.id === "signup-form") {
-    const name = $("s-name").value.trim(), email = $("s-email").value.trim(), pass = $("s-pass").value;
-    if (name.length < 2 || name.length > 40) return fail(f, "Informe seu nome, com até 40 letras."); if (!/^\S+@\S+\.\S+$/.test(email)) return fail(f, "Confira o e-mail.");
+    const name = $("s-name").value.trim(), cpf = digits($("s-cpf").value), email = $("s-email").value.trim(), pass = $("s-pass").value;
+    if (name.length < 2 || name.length > 40) return fail(f, "Informe seu nome, com até 40 letras."); if (!cpfOk(cpf)) return fail(f, "CPF inválido. Confira os números."); if (!/^\S+@\S+\.\S+$/.test(email)) return fail(f, "Confira o e-mail.");
     if (!passOk(pass)) return fail(f, "A senha precisa de pelo menos 8 caracteres, com letras e números."); if (!$("s-ok").checked) return fail(f, "Para criar a conta, confirme a idade e aceite os termos.");
-    if (await run(async () => { state.user = await DB.signup(name, email, pass); }, (c) => /weak|password-does/.test(c) ? "Escolha uma senha mais forte, com letras e números." : "Não foi possível criar a conta com esses dados. Se você já tem conta, entre ou redefina a senha.")) { toast("Conta criada. Confirme seu e-mail"); go("conta"); }
+    if (await run(async () => { state.user = await DB.signup(name, cpf, email, pass); }, (c) => /weak|password-does/.test(c) ? "Escolha uma senha mais forte, com letras e números." : "Não foi possível criar a conta com esses dados. Se você já tem conta, entre ou redefina a senha.")) { toast("Conta criada. Confirme seu e-mail"); go("conta"); }
   }
   if (f.id === "profile-form") {
-    const name = $("s-name").value.trim(); if (name.length < 2) return fail(f, "Informe seu nome."); if (!$("s-ok").checked) return fail(f, "Confirme a idade e aceite os termos.");
-    if (await run(async () => { state.user = await DB.saveProfile(name); }, () => "Não foi possível salvar.")) { toast("Cadastro completo"); render(); }
+    const name = $("s-name").value.trim(), cpf = digits($("s-cpf").value); if (name.length < 2) return fail(f, "Informe seu nome."); if (!cpfOk(cpf)) return fail(f, "CPF inválido. Confira os números."); if (!$("s-ok").checked) return fail(f, "Confirme a idade e aceite os termos.");
+    if (await run(async () => { state.user = await DB.saveProfile(name, cpf); }, () => "Não foi possível salvar.")) { toast("Cadastro completo"); render(); }
   }
   if (f.id === "name-form") { const name = $("p-name").value.trim(); if (name.length < 2) return fail(f, "Informe seu nome."); if (await run(async () => { await DB.rename(name); state.user.name = name; }, () => "Não foi possível salvar.")) { toast("Nome atualizado"); render(true); } }
   if (f.id === "delete-form") { if (await run(() => DB.deleteAccount($("d-pass").value), (c) => /credential|password/.test(c) ? "Senha incorreta." : "Não foi possível excluir agora. Tente de novo.")) { $("dialog").close(); state.user = null; DB.forgetPrivate(); toast("Conta excluída"); go("inicio"); } }
-  if (f.id === "reject-form") { if (await run(() => DB.reject(f.dataset.id, $("r-why").value.trim()), () => "Não foi possível recusar.")) { $("dialog").close(); state.draft = null; toast("Notícia recusada"); go("painel-enviadas"); } }
+  if (f.id === "reject-form") { if (await run(() => DB.reject(f.dataset.id, $("r-why").value.trim()), () => "Não foi possível recusar.")) { $("dialog").close(); state.draft = null; toast("Envio recusado"); go("painel-enviadas"); } }
   if (f.id === "comment-form") {
     const text = $("c-text").value.trim(); if (!text) return fail(f, "Escreva o comentário.");
     if (await run(() => DB.addComment({ id: "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), newsId: f.dataset.id, name: state.user.name, text, createdAt: Date.now(), approved: false }, state.user.uid), (c) => c === "permission-denied" ? "Espere alguns segundos entre um comentário e outro." : "Não foi possível enviar o comentário.")) { f.reset(); toast("Comentário enviado para aprovação"); }
   }
   if (f.id === "editor") state.draft.reader ? Reader.send() : Admin.save(e.submitter?.dataset.status || "publicado");
 });
-document.addEventListener("input", (e) => { const t = e.target; if (t.id === "q") { state.q = t.value; return; } if (t.form?.id !== "editor" || !t.name) return; t.removeAttribute("aria-invalid"); state.draft.v[t.name] = t.type === "checkbox" ? t.checked : t.value; $("preview").innerHTML = Admin.preview(); });
+document.addEventListener("input", (e) => { const t = e.target; if (t.id === "s-cpf") { t.value = maskCpf(t.value); return; } if (t.id === "q") { state.q = t.value; return; } if (t.form?.id !== "editor" || !t.name) return; t.removeAttribute("aria-invalid"); state.draft.v[t.name] = t.type === "checkbox" ? t.checked : t.value; $("preview").innerHTML = Admin.preview(); });
 document.addEventListener("change", (e) => { if (e.target.id === "f-file") takeFile(e.target.files[0]); });
 ["dragover", "dragleave", "drop"].forEach((t) => document.addEventListener(t, (e) => { const d = e.target.closest?.("#drop"); if (!d) return; e.preventDefault(); d.classList.toggle("over", t === "dragover"); if (t === "drop") takeFile(e.dataTransfer.files[0]); }));
 addEventListener("hashchange", () => render());

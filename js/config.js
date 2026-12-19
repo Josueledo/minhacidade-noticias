@@ -8,7 +8,7 @@ const SITE = {
   salesEmail: "", salesPhone: "(33) 98871-1659",
   whatsapp: "5533988711659", /* só números, com 55 e DDD */
   /* Mude a versão sempre que alterar os Termos ou a Política de Privacidade. */
-  termsVersion: "2026-12-19", termsDate: "19 de dezembro de 2026",
+  termsVersion: "2026-12-19b", termsDate: "19 de dezembro de 2026",
 };
 
 /* Firebase: Configurações do projeto > Seus apps > Configuração do SDK.

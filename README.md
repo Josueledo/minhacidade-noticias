@@ -15,14 +15,15 @@ Para dar acesso a outra pessoa, repita os passos 4 e 5. A chave em `js/config.js
 
 ## Usar
 
-Todos entram pela mesma tela (**Entrar**). Quem tem o UID na coleção `admins` recebe o painel; os demais entram como leitores e podem enviar notícias e comentar. Nada enviado por leitor aparece sem aprovação.
+Todos entram pela mesma tela (**Entrar**). Quem tem o UID na coleção `admins` recebe o painel; os demais entram como leitores e podem enviar notícias, eventos, vagas e anúncios e comentar. Classificados são combinados pelo WhatsApp. Nada enviado por leitor aparece sem aprovação.
 
 ## Segurança e LGPD
 
 - As permissões são conferidas no servidor, em `firestore.rules`. Esconder botões no site é só aparência.
 - Ninguém vira administrador pelo site: só pelo console do Firebase.
 - Enviar notícia ou comentar exige e-mail confirmado, com limite de frequência (5 min e 30 s).
-- O cadastro guarda só nome, datas e versão dos termos. Só o próprio dono lê o documento.
+- O cadastro guarda nome, CPF, datas e versão dos termos. Só o próprio dono lê o documento; o painel não mostra CPF. Se for preciso identificar alguém, consulte a coleção `users` no console do Firebase.
+- O CPF é conferido pelos dígitos verificadores, o que não prova que pertence à pessoa.
 - O leitor baixa os dados e exclui a conta em **Minha conta**.
 - As fotos são convertidas no navegador, o que remove a localização e outros dados ocultos.
 - A página só executa scripts do próprio site (CSP) e não usa cookies de rastreamento. Os acessos são totais diários.

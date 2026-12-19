@@ -174,3 +174,5 @@ dialog { border: 0; border-radius: var(--r-lg); padding: var(--xl); max-width: 4
 @media (max-width: 1023px) { .only-small { display: flex !important; } .nav-item { padding: 0 11px; } }
 @media (max-width: 767px) { .dash { grid-template-columns: 1fr; } .promo.wide { flex-direction: column; align-items: stretch; } .adm-row .tools .btn { width: auto; } .sub-row { grid-template-columns: 64px minmax(0, 1fr) auto; } .sub-row img { width: 64px; height: 48px; } .footer a { display: inline-block; margin: 0 16px 8px 0; } }
 .promo.slim .btn .ic { display: none; }
+.choose .tile > div > .ic { color: var(--primary); } .choose .tile h3 { font-size: var(--fs-lg); } .choose .tile p { font-size: var(--fs-sm); } .sub-row.noimg { grid-template-columns: minmax(0, 1fr) auto; }
+@media (min-width: 768px) { .choose { grid-template-columns: 1fr 1fr; } }

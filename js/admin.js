@@ -1,10 +1,10 @@
 /* Painel do administrador. Cada tipo de conteúdo é descrito por um esquema; lista e formulário são os mesmos para todos. */
 const cats = CATEGORIES.map((c) => c.name);
-const F = (key, label, type = "text", extra = {}) => ({ key, label, type, required: true, ...extra });
+const F = (key, label, type = "text", extra = {}) => ({ key, label, type, required: true, ...(type === "text" ? { max: 120 } : type === "area" ? { max: 4000 } : {}), ...extra });
 const NO_PHOTO = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 240"><path fill="#F0F3F9" d="M0 0h380v240H0z"/><path fill="none" stroke="#94A3B8" stroke-width="8" stroke-linejoin="round" d="M140 80h100v80H140zM140 145l32-30 25 24 16-14 27 25"/></svg>');
 const SCHEMA = {
   news: { title: "Notícias", one: "notícia", neu: "Nova notícia", icon: "news", name: "title", route: "noticia", card: UI.newsCard, sub: (x) => `${x.category} · ${timeAgo(x.createdAt)}`,
-    fields: [F("title", "Título", "text", { max: 110 }), F("description", "Resumo", "area", { rows: 2, max: 220, hint: "Aparece no card e no topo da notícia." }), [F("category", "Editoria", "select", { options: cats }), F("author", "Autor", "text", { max: 60 })], F("image", "Imagem", "image"), F("body", "Texto da notícia", "area", { rows: 10, hint: "Separe os parágrafos com uma linha em branco." }), F("featured", "Usar como destaque principal da página inicial", "check", { required: false })] },
+    fields: [F("title", "Título", "text", { max: 110 }), F("description", "Resumo", "area", { rows: 2, max: 220, hint: "Aparece no card e no topo da notícia." }), [F("category", "Editoria", "select", { options: cats }), F("author", "Autor", "text", { max: 60 })], F("image", "Imagem", "image"), F("body", "Texto da notícia", "area", { rows: 10, max: 20000, hint: "Separe os parágrafos com uma linha em branco." }), F("featured", "Usar como destaque principal da página inicial", "check", { required: false })] },
   ads: { title: "Patrocinados", one: "anúncio patrocinado", neu: "Novo patrocinado", icon: "megaphone", name: "headline", route: "anuncio", card: UI.adCard, sub: (x) => x.business,
     fields: [[F("business", "Empresa", "text", { max: 50 }), F("color", "Cor da marca", "color")], F("headline", "Chamada do anúncio", "text", { max: 90 }), F("description", "Descrição curta", "area", { rows: 2, max: 180 }), F("image", "Imagem", "image"), F("cta", "Texto do botão", "text", { max: 24 }), F("body", "Texto completo", "area", { rows: 5 }), [F("phone", "Telefone"), F("address", "Endereço")]] },
   events: { title: "Eventos", one: "evento", neu: "Novo evento", icon: "calendar", name: "title", route: "evento", card: UI.eventCard, sub: (x) => `${eventDate(x.date)}, ${x.time} · ${x.place}`,
@@ -18,7 +18,7 @@ const SCHEMA = {
 const Admin = {
   side: (type) => {
     const item = (k, t, i, n) => sideLink([`painel-${k}`, t, i], k === type).replace("</a>", n ? `<span class="count">${n}</span></a>` : "</a>");
-    return `<aside class="side" aria-label="Painel"><nav class="card side-nav"><h2>Painel</h2>${item("dashboard", "Dashboard", "chart")}${item("enviadas", "Enviadas", "inbox", DB.pending().length)}${item("comments", "Comentários", "comment", DB.all("comments").filter((c) => !c.approved).length)}<h2>Conteúdo</h2>${Object.entries(SCHEMA).map(([k, s]) => item(k, s.title, s.icon)).join("")}<button class="side-link" data-act="logout">${icon("logout", 18)}Sair</button></nav></aside>`;
+    return `<aside class="side" aria-label="Painel"><nav class="card side-nav"><h2>Painel</h2>${item("dashboard", "Dashboard", "chart")}${item("enviadas", "Aprovar", "inbox", DB.pending().length)}${item("comments", "Comentários", "comment", DB.all("comments").filter((c) => !c.approved).length)}<h2>Conteúdo</h2>${Object.entries(SCHEMA).map(([k, s]) => item(k, s.title, s.icon)).join("")}<button class="side-link" data-act="logout">${icon("logout", 18)}Sair</button></nav></aside>`;
   },
 
   /* ---------- Dashboard ---------- */
@@ -30,7 +30,7 @@ const Admin = {
     const top = getNews().filter((x) => x.views).sort((a, b) => b.views - a.views).slice(0, 10), pct = (a, b) => b ? Math.round(a / b * 100) : 0;
     const tile = (t, v, d, h) => `<${h ? `a href="#${h}"` : "div"} class="card stat"><span>${t}</span><strong>${v}</strong><small>${d}</small></${h ? "a" : "div"}>`;
     return UI.pageHead("Dashboard", "Acessos do portal. Suas visitas como administrador não entram na conta.", `<div class="chips" style="margin:0" role="group" aria-label="Período">${[7, 30, 90].map((d) => `<button class="chip" data-act="days" data-days="${d}" aria-pressed="${d === days}">${d} dias</button>`).join("")}</div>`) +
-      `<div class="stats">${tile("Visitas hoje", n(today.visits || 0), `${n(today.reads || 0)} leituras hoje`)}${tile("Visitas no período", n(visits), `média de ${n(Math.round(visits / days))} por dia`)}${tile("Leituras no período", n(reads), visits ? `${(reads / visits).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} por visita` : "notícias abertas")}${tile("Para aprovar", n(DB.pending().length), `notícias e ${plural(DB.all("comments").filter((c) => !c.approved).length, "comentário", "comentários")}`, "painel-enviadas")}</div>
+      `<div class="stats">${tile("Visitas hoje", n(today.visits || 0), `${n(today.reads || 0)} leituras hoje`)}${tile("Visitas no período", n(visits), `média de ${n(Math.round(visits / days))} por dia`)}${tile("Leituras no período", n(reads), visits ? `${(reads / visits).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} por visita` : "notícias abertas")}${tile("Para aprovar", n(DB.pending().length), `envios e ${plural(DB.all("comments").filter((c) => !c.approved).length, "comentário", "comentários")}`, "painel-enviadas")}</div>
       <section class="card"><h2 class="side-title">Visitas por dia</h2>${visits ? `<div class="bars" style="--n:${days}"><span class="axis" style="bottom:100%">${n(max)}</span>${list.map((d, i) => `<div class="bar-hit${i > days / 2 ? " end" : ""}" tabindex="0" aria-label="${label(d.id)}: ${d.visits || 0} visitas" data-tip="${label(d.id)} · ${plural(d.visits || 0, "visita", "visitas")} · ${plural(d.reads || 0, "leitura", "leituras")}"><i style="height:${(d.visits || 0) / max * 100}%"></i></div>`).join("")}</div><div class="bars-x"><span>${label(list[0].id)}</span><span>${label(list[Math.floor(days / 2)].id)}</span><span>${label(today.id)}</span></div>
         <details><summary>Ver em tabela</summary><div class="table"><table><thead><tr><th>Dia</th><th>Visitas</th><th>Leituras</th></tr></thead><tbody>${list.slice().reverse().map((d) => `<tr><td>${label(d.id)}</td><td>${n(d.visits || 0)}</td><td>${n(d.reads || 0)}</td></tr>`).join("")}</tbody></table></div></details>` : `<p>Ainda não há visitas neste período.</p>`}</section>
       <div class="dash"><section class="card"><h2 class="side-title">Leituras por editoria</h2>${reads ? byCat.map((c) => `<div class="hbar"><span>${c.name}</span><div><i style="width:${c.v / maxCat * 100}%"></i></div><b>${n(c.v)}</b></div>`).join("") : "Ainda não há leituras neste período."}</section>
@@ -39,10 +39,10 @@ const Admin = {
       <section class="card"><h2 class="side-title">Notícias mais lidas</h2>${top.length ? `<p style="font-size:var(--fs-sm);margin-bottom:8px">Total desde a publicação.</p>${top.map((x, i) => `<a class="line top" href="#noticia-${esc(x.id)}"><b>${i + 1}</b><span>${esc(x.title)}<small>${esc(x.category)} · ${timeAgo(x.createdAt)} · ${plural(commentCount(x), "comentário", "comentários")}</small></span><b>${n(x.views)}</b></a>`).join("")}` : "As notícias aparecem aqui depois das primeiras leituras."}</section>`;
   },
 
-  /* ---------- Notícias enviadas por leitores ---------- */
+  /* ---------- Enviado por leitores ---------- */
   inbox() {
     const list = DB.pending().sort(byDate);
-    return UI.pageHead("Notícias enviadas", "Nada aparece no portal antes de você aprovar.") + (list.length ? `<div class="card rows">${list.map((x) => `<div class="adm-row">${UI.img(x.image)}<div><h3><a href="#painel-enviadas-${esc(x.id)}">${esc(x.title)}</a></h3><div class="meta">${esc(x.author)} · ${esc(x.category)} · ${timeAgo(x.createdAt)}</div></div><div>${UI.badge("Em análise", "draft")}</div><div class="tools"><a class="btn sm" href="#painel-enviadas-${esc(x.id)}">Revisar</a></div></div>`).join("")}</div>` : UI.empty("Nenhuma notícia para revisar", "O que os leitores enviarem pela aba Publicar aparece aqui."));
+    return UI.pageHead("Para aprovar", "Enviado pelos leitores. Nada aparece no portal antes de você aprovar.") + (list.length ? `<div class="card rows">${list.map((x) => `<div class="adm-row ${x.image ? "" : "noimg"}">${x.image ? UI.img(x.image) : ""}<div><h3><a href="#painel-enviadas-${esc(x.id)}">${esc(subTitle(x))}</a></h3><div class="meta">Por ${esc(x.author)} · ${timeAgo(x.createdAt)}</div></div><div>${UI.badge(KINDS[kindOf(x)].label)}</div><div class="tools"><a class="btn sm" href="#painel-enviadas-${esc(x.id)}">Revisar</a></div></div>`).join("")}</div>` : UI.empty("Nada para aprovar", "O que os leitores enviarem pela aba Publicar aparece aqui."));
   },
 
   list(type) {
@@ -79,9 +79,9 @@ const Admin = {
   editor(type, id, from = "") {
     const s = SCHEMA[type], isNew = id === "novo", sub = from && DB.get("submissions", from), saved = isNew ? null : DB.get(type, id), route = from ? `painel-enviadas-${from}` : `painel-${type}-${id}`;
     if (from ? sub?.status !== "pendente" : !isNew && !saved) return notFound(from ? "painel-enviadas" : `painel-${type}`).html;
-    if (state.draft?.route !== route) state.draft = { type, id, from, route, v: from ? { ...Admin.blank(type), title: sub.title, description: sub.description, body: sub.body, category: sub.category, image: sub.image, author: sub.author, fromReader: true } : { ...(saved || Admin.blank(type)) } };
+    if (state.draft?.route !== route) state.draft = { type, id, from, route, v: from ? { ...Admin.blank(type), ...Object.fromEntries(s.fields.flat().filter((f) => sub[f.key] !== undefined).map((f) => [f.key, sub[f.key]])), ...(type === "news" ? { author: sub.author, fromReader: true } : {}) } : { ...(saved || Admin.blank(type)) } };
     const v = state.draft.v;
-    return (from ? backLink("painel-enviadas", "Enviadas") : backLink(`painel-${type}`, s.title)) + UI.pageHead(from ? "Revisar notícia enviada" : isNew ? s.neu : `Editar ${s.one}`, from ? `Enviada por ${esc(sub.author)} ${timeAgo(sub.createdAt).toLowerCase()}. Corrija o que precisar antes de publicar.` : "") + `<div class="editor"><form class="card form" id="editor" novalidate>
+    return (from ? backLink("painel-enviadas", "Para aprovar") : backLink(`painel-${type}`, s.title)) + UI.pageHead(from ? `Revisar ${s.one}` : isNew ? s.neu : `Editar ${s.one}`, from ? `Envio de ${esc(sub.author)} ${timeAgo(sub.createdAt).toLowerCase()}. Corrija o que precisar antes de publicar.` : "") + `<div class="editor"><form class="card form" id="editor" novalidate>
       ${s.fields.map((f) => Array.isArray(f) ? `<div class="row">${f.map((x) => Admin.field(x, v[x.key])).join("")}</div>` : Admin.field(f, v[f.key])).join("")}<p class="err" role="alert" hidden></p>
       <div class="actions"><button class="btn" data-status="publicado">${icon("check", 18)}${from ? "Aprovar e publicar" : isNew || v.status === "rascunho" ? "Publicar" : "Salvar alterações"}</button>${from ? `<button type="button" class="btn sec" data-act="reject" data-id="${esc(from)}">Recusar</button>` : `<button class="btn sec" data-status="rascunho">Salvar como rascunho</button>`}</div></form>
       <div class="preview"><h2>Prévia no portal</h2><div id="preview">${Admin.preview()}</div></div></div>`;
@@ -111,8 +111,8 @@ const Admin = {
     btns.forEach((b) => { b.disabled = true; });
     try {
       const others = type === "news" && item.featured && status === "publicado" ? DB.all("news").filter((n) => n.featured && n.id !== item.id) : [];
-      if (from && !item.photo) item.photo = await DB.submissionPhoto(from);
-      await DB.save(type, item, others, from ? [["patch", "submissions", from, { status: "aprovada", newsId: item.id }], ["del", "submissionPhotos", from]] : []);
+      if (from && item.image && !item.photo) item.photo = await DB.submissionPhoto(from);
+      await DB.save(type, item, others, from ? [["patch", "submissions", from, { status: "aprovada", newsId: item.id }], ...(item.image ? [["del", "submissionPhotos", from]] : [])] : []);
       if (from) DB.get("submissions", from).status = "aprovada";
     } catch (e) { err.textContent = e.code === "permission-denied" ? "O banco recusou a gravação. Saia e entre de novo no painel." : "Não foi possível salvar. Confira a internet e tente de novo."; err.hidden = false; btns.forEach((b) => { b.disabled = false; }); return; }
     state.draft = null; toast(status === "rascunho" ? "Rascunho salvo" : "Publicado no portal"); go(from ? "painel-enviadas" : `painel-${type}`);

@@ -52,12 +52,12 @@ const DB = (() => {
 
   const now = () => firebase.firestore.FieldValue.serverTimestamp();
   const day = (ago) => new Date(Date.now() - 3 * 36e5 - ago * 864e5).toISOString().slice(0, 10);
-  const createProfile = (uid, name) => fs.collection("users").doc(uid).set({ name, createdAt: now(), consentAt: now(), consentVersion: SITE.termsVersion });
+  const createProfile = (uid, name, cpf) => fs.collection("users").doc(uid).set({ name, cpf, createdAt: now(), consentAt: now(), consentVersion: SITE.termsVersion });
   const working = async (fn) => { busy = true; try { return await fn(); } finally { busy = false; } };
   /* Papel e cadastro vêm do banco; esconder botões é só aparência, quem decide são as regras. */
   const person = async (u) => {
     const get = (c) => fs.collection(c).doc(u.uid).get().catch(() => ({ exists: false })), [a, p] = await Promise.all([get("admins"), get("users")]);
-    return { uid: u.uid, email: u.email, verified: u.emailVerified, admin: a.exists, hasProfile: p.exists, name: a.exists ? "Administrador" : p.exists ? p.data().name : "" };
+    return { uid: u.uid, email: u.email, verified: u.emailVerified, admin: a.exists, hasProfile: p.exists && !!p.data().cpf, cpf: p.exists ? p.data().cpf || "" : "", name: a.exists ? "Administrador" : p.exists ? p.data().name : "" };
   };
 
   return {
@@ -75,13 +75,13 @@ const DB = (() => {
       await new Promise((ok) => { let first = true; auth.onAuthStateChanged(async (u) => { if (busy) return; onUser(u ? await person(u) : null, first); first = false; ok(); }); });
     },
     async login(email, pass, remember) { return working(async () => { await auth.setPersistence(remember ? "local" : "session"); return person((await auth.signInWithEmailAndPassword(email, pass)).user); }); },
-    async signup(name, email, pass) {
+    async signup(name, cpf, email, pass) {
       return working(async () => {
         await auth.setPersistence("local"); const { user } = await auth.createUserWithEmailAndPassword(email, pass);
-        await createProfile(user.uid, name).catch(() => {}); await user.sendEmailVerification().catch(() => {}); return person(user);
+        await createProfile(user.uid, name, cpf).catch(() => {}); await user.sendEmailVerification().catch(() => {}); return person(user);
       });
     },
-    async saveProfile(name) { await createProfile(auth.currentUser.uid, name); return person(auth.currentUser); },
+    async saveProfile(name, cpf) { const ref = fs.collection("users").doc(auth.currentUser.uid); if ((await ref.get()).exists) await ref.update({ name, cpf, consentAt: now(), consentVersion: SITE.termsVersion }); else await createProfile(auth.currentUser.uid, name, cpf); return person(auth.currentUser); },
     async rename(name) { await fs.collection("users").doc(auth.currentUser.uid).update({ name }); },
     resend: () => auth.currentUser.sendEmailVerification(),
     async recheck() { await auth.currentUser.reload(); await auth.currentUser.getIdToken(true); return person(auth.currentUser); },
@@ -92,11 +92,11 @@ const DB = (() => {
     async myData() {
       const uid = auth.currentUser.uid, get = async (c) => (await fs.collection(c).where("uid", "==", uid).get()).docs.map((d) => ({ id: d.id, ...d.data() }));
       const u = (await fs.collection("users").doc(uid).get()).data() || {}, date = (x) => x?.toDate ? x.toDate().toISOString() : x;
-      return { conta: { email: auth.currentUser.email, criadaEm: auth.currentUser.metadata?.creationTime, ...Object.fromEntries(Object.entries(u).map(([k, v]) => [k, date(v)])) }, noticiasEnviadas: await get("submissions"), comentarios: await get("comments") };
+      return { conta: { email: auth.currentUser.email, criadaEm: auth.currentUser.metadata?.creationTime, ...Object.fromEntries(Object.entries(u).map(([k, v]) => [k, date(v)])) }, envios: await get("submissions"), comentarios: await get("comments") };
     },
     async deleteAccount(pass) {
       const u = auth.currentUser; await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, pass));
-      const data = await this.myData(), ops = [...data.noticiasEnviadas.flatMap((x) => [["del", "submissions", x.id], ...(x.status === "pendente" ? [["del", "submissionPhotos", x.id]] : [])]), ...data.comentarios.map((x) => ["del", "comments", x.id])];
+      const data = await this.myData(), ops = [...data.envios.flatMap((x) => [["del", "submissions", x.id], ...(x.status === "pendente" && x.image ? [["del", "submissionPhotos", x.id]] : [])]), ...data.comentarios.map((x) => ["del", "comments", x.id])];
       for (let i = 0; i < ops.length; i += 200) await write(ops.slice(i, i + 200));
       await fs.collection("users").doc(u.uid).delete(); mem.submissions.clear(); await u.delete();
     },
@@ -106,12 +106,12 @@ const DB = (() => {
     pending: () => [...mem.submissions.values()].filter((x) => x.status === "pendente"),
     async submit({ photo, ...x }, user) {
       const id = "e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), doc = { ...x, uid: user.uid, author: user.name, createdAt: Date.now(), status: "pendente" };
-      await write([["patch", "users", user.uid, { lastPostAt: now() }], ["set", "submissions", id, doc], ["set", "submissionPhotos", id, { uid: user.uid, data: photo }]]);
+      await write([["patch", "users", user.uid, { lastPostAt: now() }], ["set", "submissions", id, doc], ...(photo ? [["set", "submissionPhotos", id, { uid: user.uid, data: photo }]] : [])]);
       mem.submissions.set(id, { ...doc, id });
     },
     async submissionPhoto(id) { const d = await fs.collection("submissionPhotos").doc(id).get(); return d.exists ? d.data().data : ""; },
-    async reject(id, reason) { await write([["patch", "submissions", id, { status: "recusada", reason }], ["del", "submissionPhotos", id]]); mem.submissions.get(id).status = "recusada"; },
-    async delSubmission(id) { const x = mem.submissions.get(id); await write([["del", "submissions", id], ...(x.status === "pendente" ? [["del", "submissionPhotos", id]] : [])]); mem.submissions.delete(id); },
+    async reject(id, reason) { await write([["patch", "submissions", id, { status: "recusada", reason }], ...(mem.submissions.get(id).image ? [["del", "submissionPhotos", id]] : [])]); mem.submissions.get(id).status = "recusada"; },
+    async delSubmission(id) { const x = mem.submissions.get(id); await write([["del", "submissions", id], ...(x.status === "pendente" && x.image ? [["del", "submissionPhotos", id]] : [])]); mem.submissions.delete(id); },
 
     /* Acessos: soma 1 nos totais do dia (horário de Brasília), sem guardar quem acessou. */
     hit(fields) { const inc = firebase.firestore.FieldValue.increment; fs.collection("stats").doc(day(0)).set(Object.fromEntries(fields.map((f) => [f, inc(1)])), { merge: true }).catch(() => {}); },
