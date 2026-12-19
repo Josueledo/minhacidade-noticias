@@ -11,10 +11,10 @@ const SITE = {
 /* Firebase: Configurações do projeto > Seus apps > Configuração do SDK.
    Esses valores são públicos por natureza. Quem protege os dados são as regras em firestore.rules. */
 const FIREBASE_CONFIG = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  appId: "",
+  apiKey: "AIzaSyCFMNAelahEiqUUctbi6G6vYu9Qjjx3OMA",
+  authDomain: "chat-app-cda8b.firebaseapp.com",
+  projectId: "chat-app-cda8b",
+  appId: "1:339833981415:web:f1a5e4c33787667d131542",
 };
 
 const CATEGORIES = [
