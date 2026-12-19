@@ -241,3 +241,8 @@ dialog { border: 0; border-radius: var(--r-lg); padding: var(--xl); max-width: 4
 @container (min-width: 900px) { .util-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .job .badge { justify-self: start; }
 .side-link:not([data-cat]) > .ic { margin-inline: 4px; }
+
+/* Cada aba mostra a sua cor no ícone, mesmo sem estar ativa. */
+.nav-item[data-cat] > .ic { color: var(--cat); } .nav ul { gap: 2px; }
+@media (max-width: 1279px) { .nav-item[data-cat] > .ic { display: none; } }
+.news .badge, .tile .badge, .event .badge, .job .badge { font-weight: 600; }

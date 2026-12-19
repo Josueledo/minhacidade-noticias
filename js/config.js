@@ -34,7 +34,7 @@ const CATEGORIES = [
 /* Fotos prontas oferecidas no editor (só na demonstração). */
 const GALLERY = [];
 
-/* Utilidade Pública (aba Comunidade). Para atualizar plantão, telefones ou horários, edite só aqui.
+/* Utilidade Pública (aba Utilidade Pública). Para atualizar plantão, telefones ou horários, edite só aqui.
    Números curtos (190, 192...) viram ligação direta; os demais recebem o DDI automaticamente. */
 const UTILITY = {
   police: {

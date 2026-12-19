@@ -14,17 +14,17 @@ const notFound = (href) => ({ html: UI.empty("Conteúdo não encontrado", "Ele p
 const tel = (n) => /^\d{2,3}$/.test(n) ? `tel:${n}` : `tel:+55${n.replace(/\D/g, "")}`;
 const phoneLink = (n, cls = "") => `<a class="phone ${cls}" href="${tel(n)}">${cls === "big" ? icon("phone", 16) : ""}${n}</a>`;
 const utilidade = () => { const u = UTILITY, p = u.police, f = u.pharmacy;
-  return `<section class="util" aria-labelledby="util-t" data-cat="comunidade">
-  <header class="util-head"><div><span class="kicker">Serviço ao cidadão · ${SITE.city} · MG</span><h2 id="util-t">Utilidade Pública</h2></div><a href="#noticias-cidade">Ver avisos da cidade ${icon("right", 14)}</a></header>
+  return `<section class="util" aria-labelledby="util-t" data-cat="utilidade">
+  <header class="util-head"><div><span class="kicker">Serviço ao cidadão · ${SITE.city} · MG</span><h2 id="util-t">Contatos e serviços</h2></div><a href="#noticias-cidade">Ver avisos da cidade ${icon("right", 14)}</a></header>
   <div class="police"><div><span class="kicker">${icon("shield", 14)}Segurança pública · Polícia Militar de Minas Gerais (PMMG)</span><h3>${p.title}</h3><p>${p.text}</p></div>
     <div class="police-btns">${p.buttons.map(([l, n, t]) => `<a class="pbtn ${t}" href="${tel(n)}"><small>${l}</small><b>${n}</b></a>`).join("")}</div></div>
   <div class="util-grid">
-    <section class="util-col"><h3 class="util-title">${UI.catIcon("comunidade", 16, "sm", "cross")}Farmácia em Destaque / Plantão</h3>
+    <section class="util-col"><h3 class="util-title">${UI.catIcon("utilidade", 16, "sm", "cross")}Farmácia em Destaque / Plantão</h3>
       <div class="pharm"><span class="note">${f.note}</span><h4>${f.name}</h4><p>${icon("pin", 16)}${f.address}</p><p>${icon("clock", 16)}${f.schedule}</p>${phoneLink(f.phone, "big")}</div>
       <h4 class="util-sub">Farmácias no centro de ${SITE.city}</h4>${f.list.map(([n, a, t]) => `<div class="util-row"><span><b>${n}</b><small>${a}</small></span>${phoneLink(t)}</div>`).join("")}</section>
-    <section class="util-col"><h3 class="util-title">${UI.catIcon("comunidade", 16, "sm", "phone")}Telefones úteis — ${SITE.city} - MG</h3>
+    <section class="util-col"><h3 class="util-title">${UI.catIcon("utilidade", 16, "sm", "phone")}Telefones úteis — ${SITE.city} - MG</h3>
       ${u.phones.map(([n, d, t]) => `<div class="util-row"><span><b>${n}</b><small>${d}</small></span>${phoneLink(t)}</div>`).join("")}</section>
-    <section class="util-col"><h3 class="util-title">${UI.catIcon("comunidade", 16, "sm", "bus")}Rodoviária e ônibus</h3>
+    <section class="util-col"><h3 class="util-title">${UI.catIcon("utilidade", 16, "sm", "bus")}Rodoviária e ônibus</h3>
       ${u.buses.map(([r, c, h]) => `<div class="bus"><b>${r}</b><small>${c}</small><span>${h}</span></div>`).join("")}
       <div class="bus"><b>${u.station[0]}</b><small>${u.station[1]}</small></div></section>
   </div></section>`;
@@ -68,9 +68,9 @@ const Pages = {
     const e = DB.get("events", id); if (!e || (e.status === "rascunho" && !isAdmin())) return notFound("eventos");
     return { nav: "eventos", title: e.title, html: `${backLink("eventos", "Eventos")}<article class="card article" data-cat="eventos">${UI.badge(e.category, "solid", "eventos")}<h1>${esc(e.title)}</h1>${UI.cover(e)}<div class="text">${paragraphs(e.description)}</div>${UI.facts([["Data", eventDate(e.date)], ["Horário", e.time], ["Local", e.place], ["Entrada", e.price]])}</article>` };
   },
-  comunidade() {
+  utilidade() {
     const list = getNews().filter((n) => n.category === "Comunidade");
-    return { nav: "comunidade", html: UI.pageHead("Comunidade", "Iniciativas dos moradores e serviços úteis no dia a dia.", "", "comunidade") + utilidade() +
+    return { nav: "utilidade", title: "Utilidade Pública", html: UI.pageHead("Utilidade Pública", `Telefones, plantões e serviços úteis em ${SITE.city}.`, "", "utilidade") + utilidade() +
       `<div class="section-head"><h2>Histórias da comunidade</h2></div>` + (list.length ? UI.feed(list, getAds()) : UI.empty("Nenhuma história publicada", "As notícias da editoria Comunidade aparecem aqui.")) };
   },
   classificados() {
@@ -108,7 +108,7 @@ const moreButton = (total) => total > state.limit || DB.hasMore() ? `<button cla
 
 /* ---------- Estrutura comum ---------- */
 /* [rota, rótulo, ícone, categoria]. A categoria define a cor do indicador (ver categories.js). */
-const NAV = [["inicio", "Início", "home", "marca"], ["noticias", "Notícias", "news", "noticias"], ["eventos", "Eventos", "calendar", "eventos"], ["comunidade", "Comunidade", "users", "comunidade"], ["classificados", "Classificados", "tag", "classificados"], ["empregos", "Empregos", "briefcase", "empregos"], ["publicar", "Publicar", "send", "marca"]];
+const NAV = [["inicio", "Início", "home", "inicio"], ["noticias", "Notícias", "news", "noticias"], ["eventos", "Eventos", "calendar", "eventos"], ["utilidade", "Utilidade Pública", "shield", "utilidade"], ["classificados", "Classificados", "tag", "classificados"], ["empregos", "Empregos", "briefcase", "empregos"], ["publicar", "Publicar", "send", "publicar"]];
 const MORE = [["sobre", "Sobre o portal", "info"], ["anuncie", "Anuncie aqui", "megaphone"], ["privacidade", "Privacidade", "shield"], ["termos", "Termos de uso", "info"]];
 const menuLink = ([h, t, i]) => `<a class="menu-item" href="#${h}">${icon(i, 18)}${t}</a>`;
 const sideLink = ([h, t, i, c], on) => `<a class="side-link" href="#${h}"${c ? ` data-cat="${c}"` : ""} ${on ? 'aria-current="page"' : ""}>${c ? UI.catIcon(c, 15, "sm", i) : icon(i, 18)}${t}</a>`;
@@ -127,7 +127,7 @@ const Shell = {
     <div class="pop profile"><button class="profile-btn" data-act="menu" data-menu="profile" aria-expanded="false" aria-label="Perfil"><i class="avatar" style="font-style:normal">${u ? (u.admin ? "AD" : esc(initials(u.name))) : icon("user", 20)}</i><span>${u ? (u.admin ? "Admin" : esc(u.name.split(" ")[0] || "Conta")) : "Visitante"}</span>${icon("down", 16)}</button>
     <div class="menu" id="profile" hidden><div class="menu-head"><b>${u ? esc(u.name) : "Visitante"}</b>${u ? esc(u.email) : "Você está lendo sem conta"}</div>${profileItems()}</div></div></div></div>`;
   },
-  nav: (active) => `<div class="wrap"><ul>${NAV.map(([h, t, , c]) => `<li><a class="nav-item" href="#${h}" data-cat="${c}" ${active === h ? 'aria-current="page"' : ""}>${t}</a></li>`).join("")}<li class="pop"><button class="nav-item" data-cat="marca" data-act="menu" data-menu="mais" aria-expanded="false" ${active === "mais" ? 'aria-current="page"' : ""}>Mais${icon("down", 16)}</button><div class="menu" id="mais" hidden>${MORE.map(menuLink).join("")}</div></li></ul></div>`,
+  nav: (active) => `<div class="wrap"><ul>${NAV.map(([h, t, i, c]) => `<li><a class="nav-item" href="#${h}" data-cat="${c}" ${active === h ? 'aria-current="page"' : ""}>${icon(i, 16)}${t}</a></li>`).join("")}<li class="pop"><button class="nav-item" data-cat="marca" data-act="menu" data-menu="mais" aria-expanded="false" ${active === "mais" ? 'aria-current="page"' : ""}>Mais${icon("down", 16)}</button><div class="menu" id="mais" hidden>${MORE.map(menuLink).join("")}</div></li></ul></div>`,
   left: (side) => `<aside class="side" aria-label="Editorias"><nav class="card side-nav"><h2>Editorias</h2>${CATEGORIES.map((c) => sideLink([`noticias-${catSlug(c.name)}`, c.name, c.icon, catKey(c.name)], c.name === side)).join("")}</nav>
     ${UI.promo("anuncio", "slim")}
     <section class="card about">${CITY_ART}<div><h2>${SITE.city}</h2>Notícias locais feitas por quem vive a cidade.<br><a href="#sobre">Sobre o portal</a></div></section></aside>`,
@@ -137,3 +137,6 @@ const Shell = {
   drawer: (active) => `<div role="dialog" aria-label="Menu" aria-modal="true"><header><a class="brand" href="#inicio">${BRAND}</a><button class="icon-btn" data-act="drawer-close" aria-label="Fechar menu">${icon("x", 24)}</button></header><nav>${NAV.map((n) => sideLink(n, n[0] === active)).join("")}${MORE.map((n) => sideLink(n)).join("")}
     <h2>Editorias</h2>${CATEGORIES.map((c) => sideLink([`noticias-${catSlug(c.name)}`, c.name, c.icon, catKey(c.name)])).join("")}<h2>${state.user ? "Sua conta" : "Acesso"}</h2>${profileItems()}</nav></div>`,
 };
+
+/* Endereço antigo da aba continua funcionando. */
+Pages.comunidade = Pages.utilidade;
