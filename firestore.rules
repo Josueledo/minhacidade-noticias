@@ -1,23 +1,50 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
-    // Administrador: usuário logado cujo UID existe na coleção "admins".
-    // Essa coleção só pode ser alterada pelo console do Firebase.
+    // Tudo que não estiver liberado abaixo é negado.
+
     function isAdmin() {
       return request.auth != null && exists(/databases/$(db)/documents/admins/$(request.auth.uid));
     }
+    function isMe(uid) { return request.auth != null && request.auth.uid == uid; }
+    // Conta com e-mail confirmado.
+    function verified() { return request.auth != null && request.auth.token.email_verified == true; }
+    function data() { return request.resource.data; }
+    function text(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function jpeg(v, max) { return v is string && v.size() <= max && v[0:23] == 'data:image/jpeg;base64,'; }
+    function recent(ms) { return ms is int && ms > request.time.toMillis() - 600000 && ms < request.time.toMillis() + 600000; }
+    function userDoc(uid) { return /databases/$(db)/documents/users/$(uid); }
+    // O nome exibido tem que ser o do cadastro de quem envia.
+    function myName(name) { return name == get(userDoc(request.auth.uid)).data.name; }
 
-    match /admins/{uid} {
-      allow get: if request.auth != null && request.auth.uid == uid;
+    // Papel de administrador: só muda pelo console do Firebase.
+    match /admins/{uid} { allow get: if isMe(uid); }
+
+    // Cadastro: só o próprio dono lê. Nem o administrador do portal tem acesso.
+    match /users/{uid} {
+      allow get: if isMe(uid);
+      allow create: if isMe(uid)
+        && data().keys().hasOnly(['name', 'createdAt', 'consentAt', 'consentVersion'])
+        && text(data().name, 2, 40) && text(data().consentVersion, 1, 20)
+        && data().createdAt == request.time && data().consentAt == request.time;
+      // Os horários do último envio funcionam como limite: 1 notícia a cada 5 min e 1 comentário a cada 30 s.
+      allow update: if isMe(uid)
+        && data().diff(resource.data).affectedKeys().hasOnly(['name', 'lastPostAt', 'lastCommentAt'])
+        && text(data().name, 2, 40)
+        && waited('lastPostAt', 300) && waited('lastCommentAt', 30);
+      allow delete: if isMe(uid);
+    }
+    function waited(field, seconds) {
+      return !data().diff(resource.data).affectedKeys().hasAny([field])
+        || (data()[field] == request.time
+            && (!(field in resource.data) || request.time > resource.data[field] + duration.value(seconds, 's')));
     }
 
     match /news/{id} {
       allow read: if true;
       allow create, delete: if isAdmin();
       // Visitante só pode somar 1 à contagem de leituras.
-      allow update: if (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views'])
-                        && request.resource.data.views == resource.data.views + 1)
-                    || isAdmin();
+      allow update: if (data().diff(resource.data).affectedKeys().hasOnly(['views']) && data().views == resource.data.views + 1) || isAdmin();
     }
     match /ads/{id}         { allow read: if true; allow write: if isAdmin(); }
     match /events/{id}      { allow read: if true; allow write: if isAdmin(); }
@@ -26,17 +53,54 @@ service cloud.firestore {
     match /images/{id}      { allow get: if true;  allow write: if isAdmin(); }
     match /drafts/{id}      { allow read, write: if isAdmin(); }
 
+    // Notícias enviadas por leitores: só o autor e o administrador enxergam.
+    match /submissions/{id} {
+      allow read: if resource.data.uid == request.auth.uid || isAdmin();
+      allow create: if verified() && isMe(data().uid)
+        && data().keys().hasOnly(['uid', 'author', 'title', 'description', 'body', 'category', 'image', 'createdAt', 'status'])
+        && data().status == 'pendente' && myName(data().author) && recent(data().createdAt)
+        && text(data().title, 10, 110) && text(data().description, 10, 220) && text(data().body, 50, 8000)
+        && data().category in ['Cidade', 'Trânsito', 'Saúde', 'Educação', 'Esporte', 'Cultura', 'Economia', 'Comunidade']
+        && jpeg(data().image, 100000)
+        && getAfter(userDoc(request.auth.uid)).data.lastPostAt == request.time;
+      allow update: if isAdmin();
+      allow delete: if isMe(resource.data.uid) || isAdmin();
+    }
+    match /submissionPhotos/{id} {
+      allow get: if isMe(resource.data.uid) || isAdmin();
+      allow create: if verified() && isMe(data().uid) && data().keys().hasOnly(['uid', 'data']) && jpeg(data().data, 750000)
+        && !exists(/databases/$(db)/documents/submissions/$(id))
+        && getAfter(/databases/$(db)/documents/submissions/$(id)).data.uid == request.auth.uid;
+      allow delete: if isMe(resource.data.uid) || isAdmin();
+    }
+
     match /comments/{id} {
-      allow read: if resource.data.approved == true || isAdmin();
+      allow read: if resource.data.approved == true || resource.data.uid == request.auth.uid || isAdmin();
       // Todo comentário entra pendente e só aparece depois de aprovado.
-      allow create: if request.resource.data.keys().hasOnly(['newsId', 'name', 'text', 'createdAt', 'approved'])
-                    && request.resource.data.approved == false
-                    && request.resource.data.createdAt is int
-                    && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40
-                    && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500
-                    && request.resource.data.newsId is string
-                    && exists(/databases/$(db)/documents/news/$(request.resource.data.newsId));
-      allow update, delete: if isAdmin();
+      allow create: if verified() && isMe(data().uid)
+        && data().keys().hasOnly(['uid', 'newsId', 'name', 'text', 'createdAt', 'approved'])
+        && data().approved == false && myName(data().name) && recent(data().createdAt)
+        && text(data().text, 1, 500) && text(data().newsId, 1, 60)
+        && exists(/databases/$(db)/documents/news/$(data().newsId))
+        && getAfter(userDoc(request.auth.uid)).data.lastCommentAt == request.time;
+      allow update: if isAdmin();
+      allow delete: if isMe(resource.data.uid) || isAdmin();
+    }
+
+    // Acessos: um documento por dia, só com totais. Não guarda nada sobre quem acessou.
+    match /stats/{day} {
+      function today() {
+        let t = request.time - duration.value(3, 'h');
+        return string(t.year()) + (t.month() < 10 ? '-0' : '-') + string(t.month()) + (t.day() < 10 ? '-0' : '-') + string(t.day());
+      }
+      function before(f) { return resource == null ? 0 : resource.data.get(f, 0); }
+      function one(f) { return data().get(f, 0) == before(f) || data().get(f, 0) == before(f) + 1; }
+      allow read: if isAdmin();
+      allow create, update: if day == today()
+        && data().keys().hasOnly(['visits', 'mobile', 'desktop', 'reads', 'cidade', 'transito', 'saude', 'educacao', 'esporte', 'cultura', 'economia', 'comunidade'])
+        && one('visits') && one('mobile') && one('desktop') && one('reads')
+        && one('cidade') && one('transito') && one('saude') && one('educacao')
+        && one('esporte') && one('cultura') && one('economia') && one('comunidade');
     }
   }
 }

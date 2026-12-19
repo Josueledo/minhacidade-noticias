@@ -3,12 +3,14 @@
    DB.prepare(rota) busca o que falta antes de cada tela.
 
    Coleções: news, ads, events, classifieds, jobs (públicas), drafts (rascunhos, só administrador),
-   images (foto grande de cada publicação), comments (só os aprovados são públicos), admins (quem pode publicar). */
+   images (foto grande de cada publicação), comments (só os aprovados são públicos),
+   submissions e submissionPhotos (enviadas por leitores), users (cadastro, só o dono lê),
+   stats (totais de acesso por dia) e admins (quem pode publicar). As permissões estão em firestore.rules. */
 const DB = (() => {
   const TYPES = ["news", "ads", "events", "classifieds", "jobs"], PAGE = 30;
-  const mem = Object.fromEntries([...TYPES, "comments"].map((s) => [s, new Map()]));
+  const mem = Object.fromEntries([...TYPES, "comments", "submissions", "stats"].map((s) => [s, new Map()]));
   const loaded = new Set(), photos = new Map();
-  let fs = null, auth = null, last = null, more = false;
+  let busy = false, fs = null, auth = null, last = null, more = false;
 
   const keep = (s, snap, extra = {}) => snap.docs.forEach((d) => mem[s].set(d.id, { ...d.data(), id: d.id, ...extra }));
   const once = async (key, fn) => { if (loaded.has(key)) return; await fn(); loaded.add(key); };
@@ -28,6 +30,7 @@ const DB = (() => {
   const admin = () => Promise.all([
     ...TYPES.map((s) => once(`all-${s}`, async () => { keep(s, await fs.collection(s).orderBy("createdAt", "desc").limit(300).get()); if (s === "news") more = false; })),
     once("drafts", async () => (await fs.collection("drafts").limit(200).get()).docs.forEach((d) => { const x = d.data(), s = x.type; delete x.type; if (mem[s]) mem[s].set(d.id, { ...x, ...(s === "classifieds" || s === "jobs" ? { type: x.kind } : {}), id: d.id, status: "rascunho" }); })),
+    once("subs", async () => keep("submissions", await fs.collection("submissions").where("status", "==", "pendente").limit(200).get())),
     once("pending", async () => keep("comments", await fs.collection("comments").where("approved", "==", false).limit(200).get())),
   ]);
 
@@ -47,31 +50,73 @@ const DB = (() => {
 
   const published = (id) => { const n = mem.news.get(id); return n && n.status !== "rascunho" ? n : null; };
 
+  const now = () => firebase.firestore.FieldValue.serverTimestamp();
+  const day = (ago) => new Date(Date.now() - 3 * 36e5 - ago * 864e5).toISOString().slice(0, 10);
+  const createProfile = (uid, name) => fs.collection("users").doc(uid).set({ name, createdAt: now(), consentAt: now(), consentVersion: SITE.termsVersion });
+  const working = async (fn) => { busy = true; try { return await fn(); } finally { busy = false; } };
+  /* Papel e cadastro vêm do banco; esconder botões é só aparência, quem decide são as regras. */
+  const person = async (u) => {
+    const get = (c) => fs.collection(c).doc(u.uid).get().catch(() => ({ exists: false })), [a, p] = await Promise.all([get("admins"), get("users")]);
+    return { uid: u.uid, email: u.email, verified: u.emailVerified, admin: a.exists, hasProfile: p.exists, name: a.exists ? "Administrador" : p.exists ? p.data().name : "" };
+  };
+
   return {
-    refreshPending() { loaded.delete("pending"); },
+    refreshPending() { loaded.delete("pending"); loaded.delete("subs"); },
     ready: () => !!fs,
     all: (s) => [...mem[s].values()],
     get: (s, id) => mem[s].get(id),
     hasMore: () => more,
     loadMore: () => newsPage(PAGE),
 
-    /* onUser recebe { name, email } quando um administrador entra e null quando sai. */
+    /* onUser recebe os dados de quem está conectado, ou null. */
     async open(onUser) {
       if (!FIREBASE_CONFIG.projectId) return;
-      firebase.initializeApp(FIREBASE_CONFIG); fs = firebase.firestore(); auth = firebase.auth();
-      await new Promise((ok) => { let first = true; auth.onAuthStateChanged(async (u) => {
-        let user = null; try { if (u && (await fs.collection("admins").doc(u.uid).get()).exists) user = { name: "Administrador", email: u.email }; } catch (e) { /* sem conexão: continua como visitante */ }
-        onUser(user, first); first = false; ok();
-      }); });
+      firebase.initializeApp(FIREBASE_CONFIG); fs = firebase.firestore(); auth = firebase.auth(); auth.languageCode = "pt-BR";
+      await new Promise((ok) => { let first = true; auth.onAuthStateChanged(async (u) => { if (busy) return; onUser(u ? await person(u) : null, first); first = false; ok(); }); });
     },
-    async login(email, pass) {
-      const { user } = await auth.signInWithEmailAndPassword(email, pass);
-      if ((await fs.collection("admins").doc(user.uid).get()).exists) return { name: "Administrador", email: user.email };
-      await auth.signOut(); const e = new Error("not-admin"); e.code = "not-admin"; e.uid = user.uid; throw e;
+    async login(email, pass, remember) { return working(async () => { await auth.setPersistence(remember ? "local" : "session"); return person((await auth.signInWithEmailAndPassword(email, pass)).user); }); },
+    async signup(name, email, pass) {
+      return working(async () => {
+        await auth.setPersistence("local"); const { user } = await auth.createUserWithEmailAndPassword(email, pass);
+        await createProfile(user.uid, name).catch(() => {}); await user.sendEmailVerification().catch(() => {}); return person(user);
+      });
     },
+    async saveProfile(name) { await createProfile(auth.currentUser.uid, name); return person(auth.currentUser); },
+    async rename(name) { await fs.collection("users").doc(auth.currentUser.uid).update({ name }); },
+    resend: () => auth.currentUser.sendEmailVerification(),
+    async recheck() { await auth.currentUser.reload(); await auth.currentUser.getIdToken(true); return person(auth.currentUser); },
     logout: () => auth.signOut(),
     resetPassword: (email) => auth.sendPasswordResetEmail(email),
-    forgetPrivate() { for (const s of TYPES) mem[s].forEach((x, id) => { if (x.status === "rascunho") mem[s].delete(id); }); mem.comments.forEach((c, id) => { if (!c.approved) mem.comments.delete(id); }); loaded.delete("drafts"); loaded.delete("pending"); },
+
+    /* Tudo o que existe sobre a pessoa conectada, para ela baixar ou apagar. */
+    async myData() {
+      const uid = auth.currentUser.uid, get = async (c) => (await fs.collection(c).where("uid", "==", uid).get()).docs.map((d) => ({ id: d.id, ...d.data() }));
+      const u = (await fs.collection("users").doc(uid).get()).data() || {}, date = (x) => x?.toDate ? x.toDate().toISOString() : x;
+      return { conta: { email: auth.currentUser.email, criadaEm: auth.currentUser.metadata?.creationTime, ...Object.fromEntries(Object.entries(u).map(([k, v]) => [k, date(v)])) }, noticiasEnviadas: await get("submissions"), comentarios: await get("comments") };
+    },
+    async deleteAccount(pass) {
+      const u = auth.currentUser; await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, pass));
+      const data = await this.myData(), ops = [...data.noticiasEnviadas.flatMap((x) => [["del", "submissions", x.id], ...(x.status === "pendente" ? [["del", "submissionPhotos", x.id]] : [])]), ...data.comentarios.map((x) => ["del", "comments", x.id])];
+      for (let i = 0; i < ops.length; i += 200) await write(ops.slice(i, i + 200));
+      await fs.collection("users").doc(u.uid).delete(); mem.submissions.clear(); await u.delete();
+    },
+
+    /* Envios dos leitores. O horário no cadastro é conferido pelas regras para limitar a frequência. */
+    mine: () => [...mem.submissions.values()].filter((x) => x.uid === auth.currentUser?.uid),
+    pending: () => [...mem.submissions.values()].filter((x) => x.status === "pendente"),
+    async submit({ photo, ...x }, user) {
+      const id = "e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), doc = { ...x, uid: user.uid, author: user.name, createdAt: Date.now(), status: "pendente" };
+      await write([["patch", "users", user.uid, { lastPostAt: now() }], ["set", "submissions", id, doc], ["set", "submissionPhotos", id, { uid: user.uid, data: photo }]]);
+      mem.submissions.set(id, { ...doc, id });
+    },
+    async submissionPhoto(id) { const d = await fs.collection("submissionPhotos").doc(id).get(); return d.exists ? d.data().data : ""; },
+    async reject(id, reason) { await write([["patch", "submissions", id, { status: "recusada", reason }], ["del", "submissionPhotos", id]]); mem.submissions.get(id).status = "recusada"; },
+    async delSubmission(id) { const x = mem.submissions.get(id); await write([["del", "submissions", id], ...(x.status === "pendente" ? [["del", "submissionPhotos", id]] : [])]); mem.submissions.delete(id); },
+
+    /* Acessos: soma 1 nos totais do dia (horário de Brasília), sem guardar quem acessou. */
+    hit(fields) { const inc = firebase.firestore.FieldValue.increment; fs.collection("stats").doc(day(0)).set(Object.fromEntries(fields.map((f) => [f, inc(1)])), { merge: true }).catch(() => {}); },
+    day, async loadStats(days) { const snap = await fs.collection("stats").where(firebase.firestore.FieldPath.documentId(), ">=", day(days - 1)).get(); mem.stats.clear(); keep("stats", snap); },
+    forgetPrivate() { for (const s of TYPES) mem[s].forEach((x, id) => { if (x.status === "rascunho") mem[s].delete(id); }); mem.comments.forEach((c, id) => { if (!c.approved) mem.comments.delete(id); }); mem.submissions.clear(); mem.stats.clear(); ["drafts", "pending", "subs", "mine"].forEach((k) => loaded.delete(k)); },
 
     async prepare(name, arg, isAdmin) {
       await base();
@@ -79,16 +124,17 @@ const DB = (() => {
       const detail = { noticia: "news", anuncio: "ads", evento: "events", classificado: "classifieds" }[name];
       if (detail) { if (isAdmin) await admin(); await one(detail, arg); }
       if (name === "noticia") await once(`c-${arg}`, async () => keep("comments", await fs.collection("comments").where("newsId", "==", arg).where("approved", "==", true).limit(200).get()));
+      if (name === "conta" && auth.currentUser && !isAdmin) await once("mine", async () => keep("submissions", await fs.collection("submissions").where("uid", "==", auth.currentUser.uid).limit(100).get()));
       if (name === "classificados" || name === "busca") await list("classifieds");
       if (name === "empregos" || name === "busca") await list("jobs");
     },
-    isReady: (name, arg, isAdmin) => loaded.has("news") && loaded.has("ads") && loaded.has("events") && (!isAdmin || name !== "painel" || (loaded.has("drafts") && loaded.has("pending"))) && (name !== "classificados" || loaded.has("classifieds")) && (name !== "empregos" || loaded.has("jobs")) && (name !== "busca" || (loaded.has("classifieds") && loaded.has("jobs"))) && (name !== "noticia" || loaded.has(`c-${arg}`)),
+    isReady: (name, arg, isAdmin) => loaded.has("news") && loaded.has("ads") && loaded.has("events") && (!isAdmin || name !== "painel" || (loaded.has("drafts") && loaded.has("pending") && loaded.has("subs"))) && (name !== "conta" || isAdmin || !auth.currentUser || loaded.has("mine")) && (name !== "classificados" || loaded.has("classifieds")) && (name !== "empregos" || loaded.has("jobs")) && (name !== "busca" || (loaded.has("classifieds") && loaded.has("jobs"))) && (name !== "noticia" || loaded.has(`c-${arg}`)),
 
     /* Foto grande, buscada só quando aparece em destaque ou na página da publicação. */
     async photo(id) { if (!photos.has(id)) { const d = await fs.collection("images").doc(id).get(); photos.set(id, d.exists ? d.data().data : null); } return photos.get(id); },
 
     /* Publicado vai para a coleção pública; rascunho vai para drafts, que só o administrador lê. */
-    async save(s, item, unfeature = []) {
+    async save(s, item, unfeature = [], extra = []) {
       const { photo, id, ...x } = item, old = mem[s].get(id), draft = x.status === "rascunho", ops = [];
       Object.keys(x).forEach((k) => x[k] === undefined && delete x[k]);
       delete x.views; delete x.comments;
@@ -96,7 +142,7 @@ const DB = (() => {
       if (draft) { ops.push(["set", "drafts", id, { ...x, ...(x.type ? { kind: x.type } : {}), type: s }]); if (old && old.status !== "rascunho") ops.push(["del", s, id]); }
       else { const isNew = !old || old.status === "rascunho"; ops.push(["merge", s, id, { ...x, ...(s === "news" && isNew ? { views: old?.views || 0, comments: old?.comments || 0 } : {}) }]); if (old?.status === "rascunho") ops.push(["del", "drafts", id]); }
       unfeature.forEach((n) => ops.push(["patch", s, n.id, { featured: false }]));
-      await write(ops);
+      await write([...ops, ...extra]);
       if (photo) photos.set(id, photo);
       mem[s].set(id, { views: old?.views || 0, comments: old?.comments || 0, ...x, id }); unfeature.forEach((n) => { n.featured = false; });
     },
@@ -106,7 +152,7 @@ const DB = (() => {
       if (s === "news") (await fs.collection("comments").where("newsId", "==", id).limit(400).get()).docs.forEach((d) => { ops.push(["del", "comments", d.id]); mem.comments.delete(d.id); });
       await write(ops); mem[s].delete(id); photos.delete(id);
     },
-    async addComment(c) { const { id, ...x } = c; await fs.collection("comments").doc(id).set(x); },
+    async addComment({ id, ...x }, uid) { await write([["patch", "users", uid, { lastCommentAt: now() }], ["set", "comments", id, { ...x, uid }]]); },
     async approve(id) { const c = mem.comments.get(id), n = published(c.newsId); await write([["patch", "comments", id, { approved: true }], ...(n ? [["inc", "news", c.newsId, { comments: 1 }]] : [])]); c.approved = true; if (n) n.comments = (n.comments || 0) + 1; },
     async delComment(id) { const c = mem.comments.get(id), n = published(c.newsId); await write([["del", "comments", id], ...(c.approved && n ? [["inc", "news", c.newsId, { comments: -1 }]] : [])]); mem.comments.delete(id); if (c.approved && n) n.comments = Math.max(0, (n.comments || 0) - 1); },
     view(id) { const n = mem.news.get(id); if (n) fs.collection("news").doc(id).update({ views: firebase.firestore.FieldValue.increment(1) }).then(() => { n.views = (n.views || 0) + 1; }).catch(() => {}); },

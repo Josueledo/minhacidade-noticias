@@ -13,7 +13,17 @@ const localDate = (s) => { const [y, m, d] = String(s).split("-").map(Number); r
 const eventDate = (s) => localDate(s).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
 const commentCount = (n) => n.comments || 0;
 
+const waLink = (text) => `https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent(text)}`;
+const PROMOS = {
+  anuncio: ["Anuncie aqui!", "Divulgue sua empresa para toda a cidade.", "Quero anunciar", "Olá! Quero anunciar minha empresa no portal."],
+  classificado: ["Anuncie seu classificado", "Quer vender, alugar ou trocar? Fale com a gente e publicamos para você.", "Anunciar classificado", "Olá! Quero publicar um classificado no portal."],
+  vaga: ["Divulgue sua vaga", "Sua empresa está contratando? Publicamos a vaga para a cidade toda.", "Divulgar vaga", "Olá! Quero divulgar uma vaga de emprego no portal."],
+  evento: ["Divulgue seu evento", "Coloque seu evento na agenda da cidade.", "Divulgar evento", "Olá! Quero divulgar um evento no portal."],
+};
+
 const UI = {
+  /* Card azul que leva o interessado ao WhatsApp comercial. */
+  promo: (kind, cls = "") => { const [t, d, b, msg] = PROMOS[kind]; return `<section class="promo ${cls}"><div><h2>${t}</h2><p>${d}</p></div><a class="btn sec sm" href="${esc(waLink(msg))}" target="_blank" rel="noopener noreferrer">${brandIcon("whatsapp", 16)}${b}</a></section>`; },
   img: (src, cls = "", alt = "") => `<img class="${cls}" src="${esc(src)}" alt="${esc(alt)}" loading="lazy">`,
   cover: (x) => `<img class="cover" src="${esc(x.image)}" data-full="${esc(x.id)}" alt="">`,
   badge: (text, cls = "") => `<span class="badge ${cls}">${esc(text)}</span>`,
@@ -46,10 +56,10 @@ const UI = {
     ${UI.badge(j.type)}<p>${esc(j.description)}</p><p>Currículos para <b style="color:var(--text)">${esc(j.contact)}</b></p></article>`,
 
   /* Intercala um patrocinado a cada três notícias. */
-  feed: (news, ads) => { let k = 0; return `<div class="feed">${news.map((n, i) => UI.newsCard(n) + (i % 3 === 1 && ads[k] ? UI.adCard(ads[k++]) : "")).join("")}</div>`; },
+  feed: (news, ads) => { let k = 0; const at = Math.min(2, news.length - 1); return `<div class="feed">${news.map((n, i) => UI.newsCard(n) + (i % 3 === 1 && ads[k] ? UI.adCard(ads[k++]) : "") + (i === at ? UI.promo("anuncio", "wide only-small") : "")).join("")}</div>`; },
   rank: (items) => `<ol class="rank" style="list-style:none;margin:0;padding:0">${items.map((n, i) => `<li><b>${i + 1}</b><a href="#noticia-${esc(n.id)}">${esc(n.title)}</a>${UI.img(n.image)}</li>`).join("")}</ol>`,
   facts: (list) => `<div class="facts">${list.map(([k, v]) => `<div>${k}<b>${esc(v)}</b></div>`).join("")}</div>`,
 };
 
 const CITY_ART = `<svg viewBox="0 0 180 96" aria-hidden="true"><path fill="#E7F0FC" d="M0 0h180v96H0z"/><circle cx="142" cy="24" r="10" fill="#fff"/><path fill="#BBD5F5" d="M0 60 34 38l30 20 34-26 40 28 42-18v54H0z"/><path fill="#7FB0EA" d="M14 52h20v44H14zM112 44h22v52h-22zM148 56h20v40h-20z"/><path fill="#0862C9" d="M40 62h22v34H40zM90 58h18v38H90z"/><path fill="#064A9B" d="M66 50h20v46H66zM66 50l10-18 10 18z"/><path fill="#fff" d="M73 76a3 3 0 0 1 6 0v20h-6zM74 57h4v6h-4zM45 68h4v5h-4zM53 68h4v5h-4zM45 78h4v5h-4zM53 78h4v5h-4zM95 64h3v5h-3zM101 64h3v5h-3zM95 74h3v5h-3zM101 74h3v5h-3zM118 52h3v5h-3zM125 52h3v5h-3zM118 62h3v5h-3zM125 62h3v5h-3zM19 60h3v5h-3zM26 60h3v5h-3zM153 64h3v5h-3zM160 64h3v5h-3z"/><path fill="#14213D" d="M0 92h180v4H0z"/></svg>`;
-const BRAND = `<svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="12" fill="#0862C9"/><path fill="#fff" d="M22 8c-7 0-12 5-12 12 0 8 12 17 12 17s12-9 12-17c0-7-5-12-12-12z"/><path fill="#0862C9" d="M16 26v-8h4v8zM21 26V14h4v12zM26 26v-6h3v6z"/></svg><span><b>Minha<i>Cidade</i></b><small>Notícias</small></span>`;
+const BRAND = `<svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="12" fill="#0862C9"/><path fill="#fff" d="M22 8c-7 0-12 5-12 12 0 8 12 17 12 17s12-9 12-17c0-7-5-12-12-12z"/><path fill="#0862C9" d="M16 26v-8h4v8zM21 26V14h4v12zM26 26v-6h3v6z"/></svg><span><b>Carlos<i>Chagas</i></b><small>Notícias</small></span>`;

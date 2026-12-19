@@ -2,10 +2,12 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MinhaCidade Notícias</title>
+<title>CarlosChagas Notícias</title>
 <meta name="description" content="Notícias, eventos, classificados e empregos de Carlos Chagas.">
-<meta property="og:title" content="MinhaCidade Notícias">
+<meta property="og:title" content="CarlosChagas Notícias">
 <meta property="og:description" content="Notícias, eventos, classificados e empregos de Carlos Chagas.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#0862C9">
@@ -16,7 +18,7 @@
 <header class="header" id="header"></header>
 <nav class="nav" id="nav" aria-label="Principal"></nav>
 <div class="wrap layout" id="layout"></div>
-<footer class="footer"><div class="wrap"><span>MinhaCidade Notícias · Carlos Chagas</span><span><a href="#sobre">Sobre</a><a href="#anuncie">Anuncie</a><a href="#painel">Redação</a></span></div></footer>
+<footer class="footer"><div class="wrap"><span>CarlosChagas Notícias · Carlos Chagas</span><span><a href="#sobre">Sobre</a><a href="#anuncie">Anuncie</a><a href="#privacidade">Privacidade</a><a href="#termos">Termos</a><a href="#entrar">Entrar</a></span></div></footer>
 <div class="drawer" id="drawer" hidden></div>
 <dialog id="dialog"></dialog>
 <div class="toast" id="toast" role="status" hidden></div>
@@ -29,6 +31,7 @@
 <script src="js/components.js"></script>
 <script src="js/pages.js"></script>
 <script src="js/admin.js"></script>
+<script src="js/account.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

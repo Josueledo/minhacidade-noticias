@@ -1,3 +1,6 @@
+/* Não funciona dentro de páginas de terceiros (evita cliques enganosos). */
+if (self !== top) { document.documentElement.innerHTML = ""; throw new Error("Abra o portal direto no navegador."); }
+
 /* Estado, rotas (#nome) e eventos. */
 const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { /* sem armazenamento */ } } };
 const state = { user: null, q: "", limit: 9, filters: {}, draft: null, seen: +store.get("mc-seen") || Date.now() - 4 * 36e5 };
@@ -16,7 +19,10 @@ function confirmBox(title, text, action) {
 function resolve(hash) {
   const [name, ...r] = hash.split("-"), arg = r.join("-");
   if (name === "painel") {
-    if (!state.user) return Pages.entrar();
+    if (!isAdmin()) return state.user ? notFound("inicio") : Pages.entrar();
+    const admin = (title, side, html) => ({ layout: "admin", title, left: Admin.side(side), html });
+    if (!r[0] || r[0] === "dashboard") return admin("Dashboard", "dashboard", Admin.dashboard());
+    if (r[0] === "enviadas") return admin("Enviadas", "enviadas", r[1] ? Admin.editor("news", "novo", r[1]) : Admin.inbox());
     const type = SCHEMA[r[0]] ? r[0] : "news", id = r.slice(1).join("-");
     if (r[0] === "comments") return { layout: "admin", title: "Comentários", left: Admin.side("comments"), html: Admin.comments() };
     return { layout: "admin", title: "Painel", left: Admin.side(type), html: id ? Admin.editor(type, id) : Admin.list(type) };
@@ -27,12 +33,12 @@ function resolve(hash) {
 /* Busca no banco o que a tela precisa e depois desenha. Se o usuário trocar de tela no meio, vale a última. */
 let turn = 0;
 async function render(keepScroll) {
-  const mine = ++turn, [name, ...r] = (location.hash.slice(1) || "inicio").split("-"), arg = r.join("-"), admin = !!state.user;
-  if (admin && name === "painel" && arg === "comments" && current !== "painel-comments") DB.refreshPending();
+  const mine = ++turn, [name, ...r] = (location.hash.slice(1) || "inicio").split("-"), arg = r.join("-"), admin = isAdmin(), dash = admin && name === "painel" && (!arg || arg === "dashboard");
+  if (admin && name === "painel" && (dash || arg === "comments" || arg === "enviadas") && current !== location.hash.slice(1)) DB.refreshPending();
   if (!DB.ready()) return message("Portal em configuração", "O banco de dados ainda não foi conectado. Volte em breve.");
   if (!DB.isReady(name, arg, admin)) {
     if ($("main")) $("main").style.opacity = .5; else message("Carregando notícias", "Só um instante.");
-    try { await DB.prepare(name, arg, admin); } catch (e) { console.error(e); if (mine === turn) message("Não foi possível carregar", "Confira sua internet e tente de novo.", `<button class="btn" data-act="retry">Tentar de novo</button>`); return; }
+    try { await DB.prepare(name, arg, admin); if (dash) await DB.loadStats(state.filters.days || 30); } catch (e) { console.error(e); if (mine === turn) message("Não foi possível carregar", "Confira sua internet e tente de novo.", `<button class="btn" data-act="retry">Tentar de novo</button>`); return; }
   } else if (["noticia", "anuncio", "evento", "classificado"].includes(name)) { try { await DB.prepare(name, arg, admin); } catch (e) { /* mostra o que já está em memória */ } }
   if (mine === turn) draw(keepScroll);
 }
@@ -45,20 +51,21 @@ const viewed = new Set();
 function afterDraw(hash) {
   document.querySelectorAll("img[data-full]").forEach(async (im) => { try { const src = await DB.photo(im.dataset.full); if (src) im.src = src; } catch (e) { /* fica a miniatura */ } });
   const id = hash.startsWith("noticia-") && hash.slice(8), n = id && DB.get("news", id);
-  if (n && n.status !== "rascunho" && !state.user && !viewed.has(id)) { viewed.add(id); DB.view(id); }
+  if (n && n.status !== "rascunho" && !isAdmin() && !viewed.has(id)) { viewed.add(id); DB.view(id); DB.hit(["reads", catSlug(n.category)]); }
 }
 
 function draw(keepScroll) {
   const hash = location.hash.slice(1) || "inicio", changed = hash !== current;
-  if (changed) { state.limit = 9; if (hash !== "busca" && current) state.q = ""; if (state.draft && hash !== `painel-${state.draft.type}-${state.draft.id}`) state.draft = null; }
+  if (changed) { state.limit = 9; if (hash !== "busca" && current) state.q = ""; if (state.draft && hash !== state.draft.route) state.draft = null; }
+  if (changed && ["publicar"].includes(hash)) state.back = hash; if (changed && hash.startsWith("noticia-")) state.back = hash;
   current = hash;
-  if (hash === "entrar" && state.user) return go("painel");
+  if (["entrar", "cadastro"].includes(hash) && state.user) return go(isAdmin() ? "painel" : "conta");
   const p = resolve(hash), layout = p.layout || "";
   $("header").innerHTML = Shell.header(); $("nav").innerHTML = Shell.nav(p.nav);
   $("layout").className = `wrap layout ${layout}`;
   $("layout").innerHTML = (layout === "single" ? "" : p.left || Shell.left(p.side)) + `<main class="main" id="main" tabindex="-1" style="outline:0">${p.html}</main>` + (layout ? "" : Shell.right());
   $("drawer").dataset.nav = p.nav || "";
-  document.title = p.title ? `${p.title} | MinhaCidade Notícias` : "MinhaCidade Notícias";
+  document.title = p.title ? `${p.title} | ${SITE.name}` : SITE.name;
   closeDrawer();
   if (changed && keepScroll !== true) scrollTo(0, 0);
   document.querySelectorAll(".side").forEach((s) => sideWatch.observe(s));
@@ -76,14 +83,8 @@ const actions = {
   async more(b) { state.limit += 8; if (DB.hasMore()) { b.disabled = true; try { await DB.loadMore(); } catch (e) { toast("Não foi possível carregar mais"); } } render(true); },
   retry() { render(); },
   filter(b) { const { key, value } = b.dataset; if (key === "cat") return go(value === "Todas" ? "noticias" : `noticias-${catSlug(value)}`); state.filters[key] = value; render(true); },
-  async share(b) {
-    const n = DB.get("news", b.dataset.id), local = /^(https?:)/.test(location.protocol) && !/claude/.test(location.hostname);
-    const text = `${n.title}\n${n.description}\nMinhaCidade Notícias${local ? `\n${location.href.split("#")[0]}#noticia-${n.id}` : ""}`;
-    try { await navigator.clipboard.writeText(text); toast("Notícia copiada para compartilhar"); }
-    catch (e) { const d = $("dialog"); d.innerHTML = `<form method="dialog"><h2>Compartilhar notícia</h2><p style="white-space:pre-line;user-select:all">${esc(text)}</p><div class="actions"><button class="btn">Fechar</button></div></form>`; d.onclose = null; d.showModal(); }
-  },
-  "demo-login"() { $("l-email").value = DEMO_USER.email; $("l-pass").value = DEMO_USER.password; },
-  async logout() { await DB.logout().catch(() => {}); DB.forgetPrivate(); state.user = null; state.draft = null; toast("Você saiu do painel"); go("inicio"); },
+  share(b) { shareBox(DB.get("news", b.dataset.id)); },
+  async logout() { await DB.logout().catch(() => {}); DB.forgetPrivate(); state.user = null; state.draft = null; toast("Você saiu da conta"); go("inicio"); },
   async "reset-pass"() {
     const email = $("l-email").value.trim(); if (!email) return fail($("login-form"), "Digite seu e-mail e toque de novo em “Esqueci minha senha”.");
     try { await DB.resetPassword(email); toast("Se o e-mail estiver cadastrado, o link chega em instantes"); } catch (e) { fail($("login-form"), "Não foi possível enviar. Confira o e-mail digitado."); }
@@ -94,9 +95,21 @@ const actions = {
     try { await DB.del(s, id); toast("Excluído"); } catch (e) { toast("Não foi possível excluir"); }
     render(true);
   },
+  async "reset-mine"() { try { await DB.resetPassword(state.user.email); toast("Enviamos o link para o seu e-mail"); } catch (e) { toast("Não foi possível enviar agora"); } },
+  async resend(b) { b.disabled = true; try { await DB.resend(); toast("Link enviado de novo"); } catch (e) { toast("Aguarde alguns minutos para pedir outro link"); } },
+  async "check-verified"() { try { state.user = await DB.recheck(); } catch (e) { /* sem conexão */ } if (state.user.verified) toast("E-mail confirmado"); else toast("Ainda não recebemos a confirmação"); render(); },
+  async "del-sub"(b) { if (!await confirmBox("Excluir este envio?", "Se a notícia já foi publicada, ela continua no portal.", "Excluir")) return; try { await DB.delSubmission(b.dataset.id); toast("Envio excluído"); } catch (e) { toast("Não foi possível excluir"); } render(true); },
+  async "export-data"(b) { b.disabled = true; try { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(await DB.myData(), null, 2)], { type: "application/json" })); a.download = "meus-dados.json"; a.click(); toast("Arquivo baixado"); } catch (e) { toast("Não foi possível baixar agora"); } b.disabled = false; },
+  "delete-account"() {
+    const d = $("dialog"); d.innerHTML = `<form id="delete-form" novalidate class="form"><div><h2>Excluir sua conta?</h2><p>Apagamos seu cadastro, seus envios e comentários. Não dá para desfazer.</p></div>${input("d-pass", "Digite sua senha para confirmar", "password", "current-password")}<p class="err" role="alert" hidden></p><div class="actions" style="margin:0"><button type="button" class="btn sec" data-act="close-dialog">Cancelar</button><button class="btn danger">Excluir conta</button></div></form>`; d.onclose = null; d.showModal();
+  },
+  "close-dialog"() { $("dialog").close(); },
+  reject(b) {
+    const d = $("dialog"); d.innerHTML = `<form id="reject-form" data-id="${esc(b.dataset.id)}" novalidate class="form"><div><h2>Recusar notícia?</h2><p>Ela não será publicada. Quem enviou vê o motivo em Minha conta.</p></div><div class="field"><label for="r-why">Motivo (opcional)</label><textarea id="r-why" rows="3" maxlength="300"></textarea></div><p class="err" role="alert" hidden></p><div class="actions" style="margin:0"><button type="button" class="btn sec" data-act="close-dialog">Cancelar</button><button class="btn danger">Recusar</button></div></form>`; d.onclose = null; d.showModal();
+  },
+  async days(b) { state.filters.days = +b.dataset.days; try { await DB.loadStats(state.filters.days); } catch (e) { toast("Não foi possível carregar"); } render(true); },
   async approve(b) { b.disabled = true; try { await DB.approve(b.dataset.id); toast("Comentário aprovado"); } catch (e) { toast("Não foi possível aprovar"); } render(true); },
   async "del-comment"(b) { if (!await confirmBox("Excluir comentário?", "Não dá para desfazer.", "Excluir")) return; try { await DB.delComment(b.dataset.id); toast("Comentário excluído"); } catch (e) { toast("Não foi possível excluir"); } render(true); },
-  async reset() { if (await confirmBox("Restaurar a demonstração?", "Tudo o que você publicou ou editou será apagado e os dados de exemplo voltam.", "Restaurar")) { await DB.reset().catch(() => {}); state.draft = null; toast("Dados de exemplo restaurados"); go("painel"); } },
   pick(b) { setImage(b.dataset.src, ""); },
 };
 function setImage(src, photo) {
@@ -116,33 +129,47 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeMen
 document.addEventListener("submit", async (e) => {
   const f = e.target; if (f.method === "dialog") return; e.preventDefault();
   if (f.id === "search") { state.q = $("q").value.trim(); go("busca"); }
+  const btn = f.querySelector(".btn:not(.sec)"), run = async (fn, errors) => { if (btn.disabled) return false; btn.disabled = true; f.querySelector(".err").hidden = true; try { await fn(); return true; } catch (x) { fail(f, x.code === "auth/network-request-failed" ? "Sem conexão com a internet." : x.code === "auth/too-many-requests" ? "Muitas tentativas. Aguarde alguns minutos." : errors(x.code)); return false; } finally { btn.disabled = false; } };
   if (f.id === "login-form") {
-    const btn = f.querySelector(".btn"); if (btn.disabled) return; btn.disabled = true;
-    try { state.user = await DB.login($("l-email").value.trim(), $("l-pass").value); }
-    catch (x) {
-      btn.disabled = false;
-      return fail(f, x.code === "not-admin" ? `Este usuário ainda não pode publicar. Cadastre o UID ${x.uid} na coleção "admins" do Firestore.` : x.code === "auth/network-request-failed" ? "Sem conexão com a internet." : x.code === "auth/too-many-requests" ? "Muitas tentativas. Aguarde alguns minutos." : x.code === "auth/operation-not-allowed" || x.code === "auth/configuration-not-found" ? "O login por e-mail e senha ainda não foi ativado no Firebase." : "E-mail ou senha incorretos.");
-    }
-    toast("Bem-vindo ao painel"); go(current.startsWith("painel") ? current : "painel");
+    if (!await run(async () => { state.user = await DB.login($("l-email").value.trim(), $("l-pass").value, $("l-keep").checked); }, () => "E-mail ou senha incorretos.")) return;
+    touch(true); toast("Você entrou"); go(isAdmin() ? (current.startsWith("painel") ? current : "painel") : current.startsWith("painel") ? "conta" : state.back || "conta"); state.back = "";
   }
+  if (f.id === "signup-form") {
+    const name = $("s-name").value.trim(), email = $("s-email").value.trim(), pass = $("s-pass").value;
+    if (name.length < 2 || name.length > 40) return fail(f, "Informe seu nome, com até 40 letras."); if (!/^\S+@\S+\.\S+$/.test(email)) return fail(f, "Confira o e-mail.");
+    if (!passOk(pass)) return fail(f, "A senha precisa de pelo menos 8 caracteres, com letras e números."); if (!$("s-ok").checked) return fail(f, "Para criar a conta, confirme a idade e aceite os termos.");
+    if (await run(async () => { state.user = await DB.signup(name, email, pass); }, (c) => /weak|password-does/.test(c) ? "Escolha uma senha mais forte, com letras e números." : "Não foi possível criar a conta com esses dados. Se você já tem conta, entre ou redefina a senha.")) { toast("Conta criada. Confirme seu e-mail"); go("conta"); }
+  }
+  if (f.id === "profile-form") {
+    const name = $("s-name").value.trim(); if (name.length < 2) return fail(f, "Informe seu nome."); if (!$("s-ok").checked) return fail(f, "Confirme a idade e aceite os termos.");
+    if (await run(async () => { state.user = await DB.saveProfile(name); }, () => "Não foi possível salvar.")) { toast("Cadastro completo"); render(); }
+  }
+  if (f.id === "name-form") { const name = $("p-name").value.trim(); if (name.length < 2) return fail(f, "Informe seu nome."); if (await run(async () => { await DB.rename(name); state.user.name = name; }, () => "Não foi possível salvar.")) { toast("Nome atualizado"); render(true); } }
+  if (f.id === "delete-form") { if (await run(() => DB.deleteAccount($("d-pass").value), (c) => /credential|password/.test(c) ? "Senha incorreta." : "Não foi possível excluir agora. Tente de novo.")) { $("dialog").close(); state.user = null; DB.forgetPrivate(); toast("Conta excluída"); go("inicio"); } }
+  if (f.id === "reject-form") { if (await run(() => DB.reject(f.dataset.id, $("r-why").value.trim()), () => "Não foi possível recusar.")) { $("dialog").close(); state.draft = null; toast("Notícia recusada"); go("painel-enviadas"); } }
   if (f.id === "comment-form") {
-    const name = $("c-name").value.trim(), text = $("c-text").value.trim(); if (!name || !text) return fail(f, "Informe seu nome e escreva o comentário.");
-    try { await DB.addComment({ id: "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), newsId: f.dataset.id, name, text, createdAt: Date.now(), approved: false }); f.reset(); f.querySelector(".err").hidden = true; toast("Comentário enviado para aprovação"); } catch (x) { fail(f, "Não foi possível salvar o comentário."); }
+    const text = $("c-text").value.trim(); if (!text) return fail(f, "Escreva o comentário.");
+    if (await run(() => DB.addComment({ id: "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), newsId: f.dataset.id, name: state.user.name, text, createdAt: Date.now(), approved: false }, state.user.uid), (c) => c === "permission-denied" ? "Espere alguns segundos entre um comentário e outro." : "Não foi possível enviar o comentário.")) { f.reset(); toast("Comentário enviado para aprovação"); }
   }
-  if (f.id === "editor") Admin.save(e.submitter?.dataset.status || "publicado");
+  if (f.id === "editor") state.draft.reader ? Reader.send() : Admin.save(e.submitter?.dataset.status || "publicado");
 });
 document.addEventListener("input", (e) => { const t = e.target; if (t.id === "q") { state.q = t.value; return; } if (t.form?.id !== "editor" || !t.name) return; t.removeAttribute("aria-invalid"); state.draft.v[t.name] = t.type === "checkbox" ? t.checked : t.value; $("preview").innerHTML = Admin.preview(); });
 document.addEventListener("change", (e) => { if (e.target.id === "f-file") takeFile(e.target.files[0]); });
 ["dragover", "dragleave", "drop"].forEach((t) => document.addEventListener(t, (e) => { const d = e.target.closest?.("#drop"); if (!d) return; e.preventDefault(); d.classList.toggle("over", t === "dragover"); if (t === "drop") takeFile(e.dataTransfer.files[0]); }));
 addEventListener("hashchange", () => render());
 
-/* Mantém busca, comentário e rascunho em edição quando a página recebe uma nova versão. */
-const hot = window.claude?.hot;
-hot?.snapshot?.(() => ({ q: state.q, draft: state.draft, c: $("c-text") && [current, $("c-name").value, $("c-text").value] }));
-async function start(data = {}) {
+/* Administrador sai sozinho depois de 1 hora sem uso, mesmo que feche o navegador. */
+const IDLE = 36e5;
+function touch(force) { const t = Date.now(); if (force || t - (touch.at || 0) > 3e4) { touch.at = t; store.set("cc-active", t); } }
+const idle = () => Date.now() - (+store.get("cc-active") || 0) > IDLE;
+["pointerdown", "keydown"].forEach((t) => addEventListener(t, () => { if (isAdmin() && !idle()) touch(); }));
+setInterval(() => { if (isAdmin() && idle()) actions.logout(); }, 3e4);
+
+(async () => {
   message("Carregando notícias", "Só um instante.");
   await DB.open((user, first) => { const left = state.user && !user; state.user = user; if (!first && left) { DB.forgetPrivate(); state.draft = null; render(); } });
-  state.q = data.q || ""; if (data.draft) { state.draft = data.draft; current = `painel-${data.draft.type}-${data.draft.id}`; }
-  render(); if (data.c && data.c[0] === current && $("c-text")) { $("c-name").value = data.c[1]; $("c-text").value = data.c[2]; }
-}
-hot?.ready ? hot.ready((d) => start(d || {})) : start(hot?.data || {});
+  if (isAdmin() && idle()) { await DB.logout(); state.user = null; }
+  render();
+  /* Conta uma visita por sessão. Administradores não contam. */
+  try { if (DB.ready() && !isAdmin() && !sessionStorage.getItem("cc-visit")) { sessionStorage.setItem("cc-visit", "1"); DB.hit(["visits", matchMedia("(max-width: 767px)").matches ? "mobile" : "desktop"]); } } catch (e) { /* sem armazenamento */ }
+})();

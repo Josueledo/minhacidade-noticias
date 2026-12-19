@@ -1,4 +1,4 @@
-# MinhaCidade Notícias · Carlos Chagas
+# CarlosChagas Notícias
 
 Portal de notícias locais com painel de administração. HTML, CSS e JavaScript, sem etapa de build. Dados e login no Firebase.
 
@@ -15,14 +15,28 @@ Para dar acesso a outra pessoa, repita os passos 4 e 5. A chave em `js/config.js
 
 ## Usar
 
-Entre por **Redação**, no rodapé. Comentários de leitores só aparecem depois de aprovados no painel.
+Todos entram pela mesma tela (**Entrar**). Quem tem o UID na coleção `admins` recebe o painel; os demais entram como leitores e podem enviar notícias e comentar. Nada enviado por leitor aparece sem aprovação.
+
+## Segurança e LGPD
+
+- As permissões são conferidas no servidor, em `firestore.rules`. Esconder botões no site é só aparência.
+- Ninguém vira administrador pelo site: só pelo console do Firebase.
+- Enviar notícia ou comentar exige e-mail confirmado, com limite de frequência (5 min e 30 s).
+- O cadastro guarda só nome, datas e versão dos termos. Só o próprio dono lê o documento.
+- O leitor baixa os dados e exclui a conta em **Minha conta**.
+- As fotos são convertidas no navegador, o que remove a localização e outros dados ocultos.
+- A página só executa scripts do próprio site (CSP) e não usa cookies de rastreamento. Os acessos são totais diários.
+- Administrador sai sozinho após 1 hora sem uso.
+- Ao mudar os termos ou a política (`js/account.js`), atualize `termsVersion` em `js/config.js`.
 
 ## Arquivos
 
-- `js/config.js`: cidade, contatos, editorias e Firebase
+- `js/config.js`: nome, cidade, contatos, editorias e Firebase
 - `css/tokens.css`: design system (cores, fontes, espaçamentos)
-- `js/components.js`, `js/pages.js`, `js/admin.js`: componentes, páginas e painel
+- `js/components.js`, `js/pages.js`: componentes e páginas
+- `js/account.js`: contas, envio de notícias, privacidade e compartilhamento
+- `js/admin.js`: dashboard, aprovação e edição
 - `js/db-firebase.js`: leitura e gravação no Firestore
 - `firestore.rules`: quem pode ler e gravar
 
-Ícones: Lucide (ISC). Fonte: Inter (OFL). Firebase SDK 13.4.0 (Apache 2.0).
+Ícones: Lucide (ISC) e Simple Icons (CC0). Fonte: Inter (OFL). Firebase SDK 13.4.0 (Apache 2.0).

@@ -1,11 +1,14 @@
 /* Configuração do portal. É o único arquivo que precisa mudar para trocar cidade, contatos ou projeto do Firebase. */
 const SITE = {
   demo: false,
-  name: "MinhaCidade Notícias",
+  name: "CarlosChagas Notícias",
   city: "Carlos Chagas",
   /* Deixe vazio o que ainda não existe: o portal esconde o contato. */
   newsroomEmail: "", newsroomPhone: "(33) 98871-1659",
   salesEmail: "", salesPhone: "(33) 98871-1659",
+  whatsapp: "5533988711659", /* só números, com 55 e DDD */
+  /* Mude a versão sempre que alterar os Termos ou a Política de Privacidade. */
+  termsVersion: "2026-12-19", termsDate: "19 de dezembro de 2026",
 };
 
 /* Firebase: Configurações do projeto > Seus apps > Configuração do SDK.
