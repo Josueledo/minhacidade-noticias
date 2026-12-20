@@ -246,3 +246,15 @@ dialog { border: 0; border-radius: var(--r-lg); padding: var(--xl); max-width: 4
 .nav-item[data-cat] > .ic { color: var(--cat); } .nav ul { gap: 2px; }
 @media (max-width: 1279px) { .nav-item[data-cat] > .ic { display: none; } }
 .news .badge, .tile .badge, .event .badge, .job .badge { font-weight: 600; }
+
+/* ---------- Mídia sem corte (foto inteira + fundo desfocado) ---------- */
+.media { position: relative; display: block; overflow: hidden; isolation: isolate; background: var(--surface-2); }
+.media::before { content: ""; position: absolute; inset: -16px; z-index: -1; background: var(--bg) center / cover; filter: blur(16px) saturate(1.1); transform: scale(1.05); }
+.media > img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.media.cover { width: 100%; aspect-ratio: 16 / 9; max-height: 480px; border-radius: var(--r-lg); margin: 20px 0 24px; }
+.media.cover > img { max-height: 480px; }
+.tile > .media { width: 100%; aspect-ratio: 3 / 2; }
+.hero { isolation: isolate; }
+.hero::after { content: ""; position: absolute; inset: -24px; z-index: -1; background: var(--bg) center / cover; filter: blur(22px) brightness(.8); }
+.hero > img { object-fit: contain; object-position: right center; }
+@media (max-width: 767px) { .hero > img { object-position: center; } .media.cover { aspect-ratio: 4 / 5; max-height: 460px; } }

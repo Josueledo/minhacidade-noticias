@@ -25,7 +25,9 @@ const UI = {
   /* Card azul. Só classificado vai para o WhatsApp; o resto é enviado dentro do site. */
   promo: (kind, cls = "") => { const [t, d, b, url] = PROMOS[kind], wa = !url.startsWith("#"); return `<section class="promo ${cls}"><div><h2>${t}</h2><p>${d}</p></div><a class="btn sec sm" href="${esc(url)}" ${wa ? `target="_blank" rel="noopener noreferrer"` : ""}>${wa ? brandIcon("whatsapp", 16) : ""}${b}</a></section>`; },
   img: (src, cls = "", alt = "") => `<img class="${cls}" src="${esc(src)}" alt="${esc(alt)}" loading="lazy">`,
-  cover: (x) => `<img class="cover" src="${esc(x.image)}" data-full="${esc(x.id)}" alt="">`,
+  /* Foto inteira, sem corte: a própria imagem desfocada preenche as laterais (ver .media no CSS). */
+  media: (src, cls = "", full = "") => `<span class="media ${cls}" style="--bg:url('${esc(src)}')"><img src="${esc(src)}"${full ? ` data-full="${esc(full)}"` : ""} alt="" loading="lazy"></span>`,
+  cover: (x) => UI.media(x.image, "cover", x.id),
   /* Selo com a cor da categoria. cat = chave de CATEGORY_THEME (sem ela, usa a cor da marca). */
   badge: (text, cls = "", cat = "") => `<span class="badge ${cls}"${cat ? ` data-cat="${catKey(cat)}"` : ""}>${esc(text)}</span>`,
   /* Quadrado colorido com o ícone da categoria. */
@@ -36,24 +38,24 @@ const UI = {
   pageHead: (title, text, action = "", cat = "") => `<header class="page-head"${cat ? ` data-cat="${catKey(cat)}"` : ""}><div class="${cat ? "with-icon" : ""}">${cat ? UI.catIcon(cat, 22, "lg") : ""}<div><h1>${title}</h1>${text ? `<p>${text}</p>` : ""}</div></div>${action}</header>`,
   chips: (key, items, active, cat = "") => `<div class="chips" role="group"${cat ? ` data-cat="${catKey(cat)}"` : ""} aria-label="Filtros">${items.map((c) => `<button class="chip" data-act="filter" data-key="${key}" data-value="${esc(c)}" aria-pressed="${c === active}">${esc(c)}</button>`).join("")}</div>`,
 
-  hero: (n) => `<section class="hero"><img src="${esc(n.image)}" data-full="${esc(n.id)}" alt="">
+  hero: (n) => `<section class="hero" style="--bg:url('${esc(n.image)}')"><img src="${esc(n.image)}" data-full="${esc(n.id)}" alt="">
     ${UI.badge(n.category, "solid", n.category)}<h1><a href="#noticia-${esc(n.id)}">${esc(n.title)}</a></h1><p>${esc(n.description)}</p>
     <div class="meta"><span>${icon("clock", 14)}${timeAgo(n.createdAt)}</span><span>${icon("comment", 14)}${plural(commentCount(n), "comentário", "comentários")}</span></div></section>`,
 
   newsCard: (n) => `<article class="card news" data-cat="${catKey(n.category)}"><div class="news-body">${UI.badge(n.category, "", n.category)}
     <h3><a href="#noticia-${esc(n.id)}">${esc(n.title)}</a></h3><p class="desc">${esc(n.description)}</p>
     <div class="meta"><span>${icon("clock", 14)}${timeAgo(n.createdAt)}</span><span>${icon("comment", 14)}${plural(commentCount(n), "comentário", "comentários")}</span>
-    <button data-act="share" data-id="${esc(n.id)}">${icon("share", 14)}Compartilhar</button></div></div>${UI.img(n.image, "news-img")}</article>`,
+    <button data-act="share" data-id="${esc(n.id)}">${icon("share", 14)}Compartilhar</button></div></div>${UI.media(n.image, "news-img")}</article>`,
 
   adCard: (a) => `<article class="card news sponsored" data-cat="publicidade" aria-label="Conteúdo patrocinado"><div class="news-body">
     <div class="biz">${UI.logo(a)}<b>${esc(a.business)}</b>${UI.badge("Patrocinado", "", "publicidade")}</div>
     <h3><a href="#anuncio-${esc(a.id)}">${esc(a.headline)}</a></h3><p class="desc">${esc(a.description)}</p>
-    <a class="btn sm" href="#anuncio-${esc(a.id)}">${esc(a.cta || "Saiba mais")}</a></div>${UI.img(a.image, "news-img")}</article>`,
+    <a class="btn sm" href="#anuncio-${esc(a.id)}">${esc(a.cta || "Saiba mais")}</a></div>${UI.media(a.image, "news-img")}</article>`,
 
   eventCard: (e) => `<article class="card event" data-cat="eventos">${UI.date(e.date)}<div>${UI.badge(e.category, "", "eventos")}<h3><a href="#evento-${esc(e.id)}">${esc(e.title)}</a></h3><p>${esc(e.description)}</p>
-    <div class="meta"><span>${icon("clock", 15)}${esc(e.time)}</span><span>${icon("pin", 15)}${esc(e.place)}</span><span>${icon("ticket", 15)}${esc(e.price)}</span></div></div>${UI.img(e.image, "news-img")}</article>`,
+    <div class="meta"><span>${icon("clock", 15)}${esc(e.time)}</span><span>${icon("pin", 15)}${esc(e.place)}</span><span>${icon("ticket", 15)}${esc(e.price)}</span></div></div>${UI.media(e.image, "news-img")}</article>`,
   eventMini: (e) => `<a class="mini" href="#evento-${esc(e.id)}">${UI.date(e.date)}<span><b>${esc(e.title)}</b>${esc(e.time)} · ${esc(e.place)}</span></a>`,
-  classifiedCard: (c) => `<article class="card tile" data-cat="classificados">${UI.img(c.image)}<div>${UI.badge(c.type, "", "classificados")}<h3><a href="#classificado-${esc(c.id)}">${esc(c.title)}</a></h3><span class="price">${esc(c.price)}</span>
+  classifiedCard: (c) => `<article class="card tile" data-cat="classificados">${UI.media(c.image, "tile-img")}<div>${UI.badge(c.type, "", "classificados")}<h3><a href="#classificado-${esc(c.id)}">${esc(c.title)}</a></h3><span class="price">${esc(c.price)}</span>
     <div class="meta"><span>${icon("pin", 14)}${esc(c.neighborhood)}</span><span>${icon("clock", 14)}${timeAgo(c.createdAt)}</span></div></div></article>`,
   jobCard: (j) => `<article class="card job" data-cat="empregos"><div><h3>${esc(j.title)}</h3><div class="meta"><span>${icon("city", 15)}${esc(j.company)}</span><span>${icon("pin", 15)}${esc(j.neighborhood)}</span><span>${icon("money", 15)}${esc(j.salary)}</span></div></div>
     ${UI.badge(j.type, "", "empregos")}<p>${esc(j.description)}</p><p>Currículos para <b style="color:var(--text)">${esc(j.contact)}</b></p></article>`,
