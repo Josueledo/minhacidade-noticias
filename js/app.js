@@ -37,6 +37,7 @@ let turn = 0;
 async function render(keepScroll) {
   const mine = ++turn, [name, ...r] = (location.hash.slice(1) || "inicio").split("-"), arg = r.join("-"), admin = isAdmin(), dash = admin && name === "painel" && (!arg || arg === "dashboard");
   if (admin && name === "painel" && (dash || arg === "comments" || arg === "enviadas") && current !== location.hash.slice(1)) DB.refreshPending();
+  if (name === "conta" && !admin && !current.startsWith("conta")) DB.refreshMine();
   if (!DB.ready()) return message("Portal em configuração", "O banco de dados ainda não foi conectado. Volte em breve.");
   if (!DB.isReady(name, arg, admin)) {
     if ($("main")) $("main").style.opacity = .5; else message("Carregando notícias", "Só um instante.");
@@ -78,7 +79,7 @@ const sideWatch = new ResizeObserver((es) => es.forEach(({ target: s }) => s.sty
 addEventListener("resize", () => document.querySelectorAll(".side").forEach((s) => s.style.setProperty("--side-top", `${Math.min(110, innerHeight - s.offsetHeight - 24)}px`)));
 
 const actions = {
-  menu(b) { const m = $(b.dataset.menu), open = m.hidden; closeMenus(); m.hidden = !open; b.setAttribute("aria-expanded", open); if (open && b.dataset.menu === "notif") { state.seen = Date.now(); store.set("mc-seen", state.seen); b.querySelector(".dot")?.remove(); } },
+  menu(b) { const m = $(b.dataset.menu), open = m.hidden; closeMenus(); m.hidden = !open; b.setAttribute("aria-expanded", open); if (open && b.dataset.menu === "notif") { state.seen = Date.now(); store.set("mc-seen", state.seen); const left = Mine.counts().req, d = b.querySelector(".dot"); if (d) { if (left) d.textContent = left; else d.remove(); } } },
   drawer() {
     const d = $("drawer"); clearTimeout(drawerTimer); d.innerHTML = Shell.drawer(d.dataset.nav);
     [...d.querySelector("nav").children].forEach((el, i) => el.style.setProperty("--i", Math.min(i, 12)));
@@ -115,6 +116,9 @@ const actions = {
   },
   async days(b) { state.filters.days = +b.dataset.days; try { await DB.loadStats(state.filters.days); } catch (e) { toast("Não foi possível carregar"); } render(true); },
   async approve(b) { b.disabled = true; try { await DB.approve(b.dataset.id); toast("Comentário aprovado"); } catch (e) { toast("Não foi possível aprovar"); } render(true); },
+  async "reject-comment"(b) { b.disabled = true; try { await DB.rejectComment(b.dataset.id); toast("Comentário recusado"); } catch (e) { toast("Não foi possível recusar"); } render(true); },
+  async "del-my-comment"(b) { if (!await confirmBox("Excluir este comentário?", "Não dá para desfazer.", "Excluir")) return; try { await DB.delComment(b.dataset.id); toast("Comentário excluído"); } catch (e) { toast("Não foi possível excluir"); } render(true); },
+  "acc-filter"(b) { state.filters.req = b.dataset.value; go("conta-solicitacoes"); },
   async "del-comment"(b) { if (!await confirmBox("Excluir comentário?", "Não dá para desfazer.", "Excluir")) return; try { await DB.delComment(b.dataset.id); toast("Comentário excluído"); } catch (e) { toast("Não foi possível excluir"); } render(true); },
   pick(b) { setImage(b.dataset.src, ""); },
 };

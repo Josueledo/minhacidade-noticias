@@ -9,6 +9,7 @@ const cpfField = `<div class="field"><label for="s-cpf">CPF</label><input id="s-
 const KINDS = {
   news: { slug: "noticia", label: "Notícia", icon: "news", title: "Envie sua notícia", text: "Viu algo importante na cidade? Conte para a gente.", list: "noticias" },
   events: { slug: "evento", label: "Evento", icon: "calendar", title: "Divulgue seu evento", text: "Coloque festa, jogo, curso ou feira na agenda da cidade.", list: "eventos" },
+  classifieds: { slug: "classificado", label: "Classificado", icon: "tag", title: "Anuncie seu classificado", text: "Quer vender, alugar ou trocar? Envie seu anúncio.", list: "classificados" },
   jobs: { slug: "vaga", label: "Vaga", icon: "briefcase", title: "Divulgue sua vaga", text: "Sua empresa está contratando? Envie a vaga.", list: "empregos" },
   ads: { slug: "anuncio", label: "Anúncio", icon: "megaphone", title: "Anuncie sua empresa", text: "O anúncio é pago. Analisamos seu pedido e falamos com você pelo telefone informado para combinar os valores antes de publicar.", list: "inicio" },
 };
@@ -49,7 +50,7 @@ Object.assign(Pages, {
 
   publicar(slug) {
     const kind = Object.keys(KINDS).find((k) => KINDS[k].slug === slug);
-    if (!kind) return { nav: "publicar", html: UI.pageHead("Publicar", "Escolha o que você quer enviar. A redação revisa, pode editar o texto e publica se for aprovado.") + `<div class="grid choose">${Object.values(KINDS).map((k) => `<article class="card tile"><div>${icon(k.icon, 28)}<h3><a href="#publicar-${k.slug}">${k.label}</a></h3><p>${k.slug === "anuncio" ? "Divulgue sua empresa no feed, com selo de patrocinado." : k.text}</p></div></article>`).join("")}</div>` + UI.promo("classificado", "wide") };
+    if (!kind) return { nav: "publicar", html: UI.pageHead("Publicar", "Escolha o que você quer enviar. A redação revisa, pode editar o texto e publica se for aprovado. Acompanhe tudo em Minha conta.") + `<div class="grid choose">${Object.values(KINDS).map((k) => `<article class="card tile"><div>${icon(k.icon, 28)}<h3><a href="#publicar-${k.slug}">${k.label}</a></h3><p>${k.slug === "anuncio" ? "Divulgue sua empresa no feed, com selo de patrocinado." : k.text}</p></div></article>`).join("")}</div>` };
     const K = KINDS[kind], head = backLink("publicar", "Publicar") + UI.pageHead(K.title, `${K.text}${kind === "ads" ? "" : " A redação revisa antes de publicar."}`);
     if (isAdmin()) return { nav: "publicar", html: head + UI.empty("Você é administrador", "Você publica direto pelo painel, sem aprovação.", `<a class="btn" href="#painel-${kind}-novo">${SCHEMA[kind].neu}</a>`) };
     const gate = accountGate("publicar"); if (gate) return { nav: "publicar", html: head + gate };
@@ -60,16 +61,16 @@ Object.assign(Pages, {
       <div class="section-head"><h2>Como pode ficar</h2></div><div class="preview" style="position:static"><div id="preview">${Admin.preview()}</div></div>` };
   },
 
-  conta() {
+  conta(tab) {
     const u = state.user; if (!u) return Pages.entrar();
     const head = UI.pageHead("Minha conta", esc(u.email));
     if (u.admin) return { html: head + `<section class="card"><div class="prose"><p>Você entra como <b>administrador</b>. Por segurança, o acesso é encerrado depois de 1 hora sem uso.</p><div class="actions"><button class="btn sec" data-act="reset-mine">Trocar minha senha</button></div></div></section>` };
     if (!u.verified) return { html: head + accountGate("") };
     if (!u.hasProfile) return { html: head + `<form class="card form" id="profile-form" novalidate><div class="field"><label for="s-name">Nome que aparece no portal</label><input id="s-name" maxlength="40" value="${esc(u.name)}" autocomplete="name"></div>${cpfField}${consent}<p class="err" role="alert" hidden></p><div><button class="btn">Salvar</button></div></form>` };
-    const subs = DB.mine().sort(byDate);
-    return { html: head + `<section class="card"><h2 class="side-title">Meus envios<a href="#publicar">Enviar outro</a></h2>${subs.map((s) => { const [t, c] = STATUS[s.status] || STATUS.pendente; const k = kindOf(s), r = SCHEMA[k].route; return `<div class="sub-row ${s.image ? "" : "noimg"}">${s.image ? UI.img(s.image) : ""}<div><b>${s.newsId ? `<a href="#${r ? `${r}-${esc(s.newsId)}` : KINDS[k].list}">${esc(subTitle(s))}</a>` : esc(subTitle(s))}</b><div class="meta"><span>${KINDS[k].label}</span><span>${timeAgo(s.createdAt)}</span>${UI.badge(t, c)}</div>${s.reason ? `<p>Motivo: ${esc(s.reason)}</p>` : ""}</div><button class="icon-btn" data-act="del-sub" data-id="${esc(s.id)}" aria-label="Excluir envio">${icon("trash", 18)}</button></div>`; }).join("") || "Você ainda não enviou nada."}</section>
-      <form class="card form" id="name-form" novalidate><h2 class="side-title" style="margin:0">Meus dados</h2><div class="field"><label for="p-name">Nome que aparece no portal</label><input id="p-name" maxlength="40" value="${esc(u.name)}" autocomplete="name"></div><p style="font-size:var(--fs-sm)">CPF: ${hideCpf(u.cpf)}. Para corrigir, fale com a redação.</p><p class="err" role="alert" hidden></p><div class="actions"><button class="btn">Salvar nome</button><button type="button" class="btn sec" data-act="reset-mine">Trocar senha</button></div></form>
-      <section class="card"><h2 class="side-title">Privacidade</h2><p style="font-size:var(--fs-sm);margin-bottom:14px">Você pode baixar tudo o que guardamos sobre você ou excluir sua conta a qualquer momento. Veja a <a href="#privacidade">Política de Privacidade</a>.</p><div class="actions"><button class="btn sec" data-act="export-data">${icon("download", 18)}Baixar meus dados</button><button class="btn danger" data-act="delete-account">Excluir minha conta</button></div></section>` };
+    tab = ACC_TABS.some((t) => t[0] === tab) ? tab : "solicitacoes";
+    Mine.mark(tab);
+    const body = tab === "publicacoes" ? Mine.pubTab() : tab === "dados" ? Mine.dataTab() : Mine.reqTab();
+    return { title: "Minha conta", html: Mine.hero() + Mine.tabs(tab) + body };
   },
 
   privacidade: () => ({ nav: "mais", title: "Política de Privacidade", html: UI.pageHead("Política de Privacidade", `Vale a partir de ${SITE.termsDate}.`) + `<article class="card article"><div class="prose" style="margin:0">
@@ -104,7 +105,7 @@ const Reader = {
     const btn = form.querySelector(".actions .btn"); if (btn.disabled) return; btn.disabled = true;
     try { await DB.submit({ ...Object.fromEntries(fields.filter((f) => f.key !== "rights").map((f) => [f.key, t(f.key)])), kind, photo: v.photo }, state.user); }
     catch (e) { btn.disabled = false; return fail(form, e.code === "permission-denied" ? "Não foi possível enviar. Se você acabou de enviar outro conteúdo, espere 5 minutos e tente de novo." : "Não foi possível enviar. Confira a internet e tente de novo."); }
-    state.draft = null; toast("Enviado para aprovação"); go("conta");
+    state.draft = null; toast("Enviado para aprovação"); go("conta-solicitacoes");
   },
 };
 
@@ -136,3 +137,99 @@ function shareBox(n) {
   };
   d.onclose = null; d.showModal();
 }
+
+
+/* ---------- Minha conta: solicitações, publicações e avisos ----------
+   Cada envio e comentário guarda reviewedAt quando a redação decide. O que foi decidido
+   depois da última visita à aba é "novo" e soma nos avisos do sino, do perfil e das abas. */
+const ACC_TABS = [["solicitacoes", "Solicitações", "inbox", "Solicitações"], ["publicacoes", "Minhas publicações", "grid", "Publicações"], ["dados", "Meus dados", "user", "Dados"]];
+const KIND_CAT = { news: "noticias", events: "eventos", jobs: "empregos", classifieds: "classificados", ads: "publicidade", comment: "comunidade" };
+const REQ_FILTERS = ["Todos", "Em análise", "Publicado", "Não publicado"];
+const Mine = {
+  key: () => `mc-acc-${state.user.uid}`,
+  seen() { try { return JSON.parse(store.get(Mine.key())) || {}; } catch (e) { return {}; } },
+  /* Ao abrir a aba, o que era novo continua destacado até o fim da visita. */
+  mark(tab) {
+    if (tab === "dados") return; const map = { solicitacoes: "req", publicacoes: "pub" }[tab], s = Mine.seen();
+    state.accNew = state.accNew || { req: new Set(), pub: new Set() };
+    Mine.fresh(map).forEach((x) => state.accNew[map].add(x.id));
+    s[map] = Date.now(); store.set(Mine.key(), JSON.stringify(s));
+  },
+  isNew: (map, id) => !!state.accNew?.[map]?.has(id),
+
+  /* Envios e comentários num formato só. */
+  requests() {
+    if (!state.user || state.user.admin) return [];
+    const subs = DB.mine().map((x) => { const k = kindOf(x), r = SCHEMA[k].route; return { id: x.id, kind: k, label: KINDS[k].label, title: subTitle(x), image: x.image, status: x.status || "pendente", createdAt: x.createdAt, reviewedAt: x.reviewedAt, reason: x.reason, href: x.newsId ? `#${r ? `${r}-${x.newsId}` : KINDS[k].list}` : "", del: "del-sub" }; });
+    const coms = DB.myComments().map((c) => ({ id: c.id, kind: "comment", label: "Comentário", title: `“${c.text}”`, on: DB.get("news", c.newsId)?.title, status: c.approved ? "aprovada" : c.rejected ? "recusada" : "pendente", createdAt: c.createdAt, reviewedAt: c.reviewedAt, href: c.approved ? `#noticia-${c.newsId}` : "", del: "del-my-comment" }));
+    return [...subs, ...coms].sort((a, b) => (b.reviewedAt || b.createdAt) - (a.reviewedAt || a.createdAt));
+  },
+  published: () => DB.mine().filter((x) => x.status === "aprovada" && x.newsId).sort((a, b) => (b.reviewedAt || b.createdAt) - (a.reviewedAt || a.createdAt)),
+  /* Decididos depois da última visita: "req" conta tudo, "pub" só o que foi ao ar. */
+  fresh(map) {
+    if (!state.user || state.user.admin) return [];
+    const t = Mine.seen()[map] || 0, list = map === "pub" ? Mine.published().map((x) => ({ ...x, status: "aprovada" })) : Mine.requests();
+    return list.filter((x) => x.status !== "pendente" && x.reviewedAt > t);
+  },
+  counts: () => ({ req: Mine.fresh("req").length, pub: Mine.fresh("pub").length }),
+
+  hero() {
+    const u = state.user, list = Mine.requests(), n = (st) => list.filter((x) => x.status === st).length;
+    const stat = (v, t, st) => `<button class="acc-stat" data-act="acc-filter" data-value="${t}" data-st="${st}"><b>${v}</b><span>${t}</span></button>`;
+    return `<section class="card acc-hero"><div class="acc-who"><span class="avatar lg">${esc(initials(u.name))}</span><div><h1>Olá, ${esc(u.name.split(" ")[0])}</h1><p>O que você enviou e o que já está no ar.</p></div><a class="btn" href="#publicar">${icon("send", 18)}Publicar</a></div>
+      <div class="acc-stats">${stat(n("pendente"), "Em análise", "draft")}${stat(n("aprovada"), "Publicado", "ok")}${stat(n("recusada"), "Não publicado", "ads")}</div></section>`;
+  },
+  tabs(active) {
+    const c = Mine.counts(), num = { solicitacoes: c.req, publicacoes: c.pub };
+    return `<nav class="acc-tabs" aria-label="Minha conta">${ACC_TABS.map(([k, t, i, sh]) => `<a href="#conta-${k}" ${k === active ? 'aria-current="page"' : ""}>${icon(i, 18)}<span class="long">${t}</span><span class="short">${sh}</span>${num[k] && k !== active ? `<span class="count" aria-label="${num[k]} novidades">${num[k]}</span>` : ""}</a>`).join("")}</nav>`;
+  },
+  thumb: (x) => x.image ? `<span class="acc-thumb">${UI.img(x.image)}</span>` : `<span class="acc-thumb ico">${UI.catIcon(KIND_CAT[x.kind], 22, "lg", x.kind === "comment" ? "comment" : KINDS[x.kind]?.icon)}</span>`,
+
+  reqTab() {
+    const all = Mine.requests(), f = REQ_FILTERS.includes(state.filters.req) ? state.filters.req : "Todos", match = { "Em análise": "pendente", Publicado: "aprovada", "Não publicado": "recusada" }[f];
+    const list = match ? all.filter((x) => x.status === match) : all;
+    if (!all.length) return UI.empty("Nenhuma solicitação ainda", "Quando você enviar uma notícia, evento, vaga, classificado, anúncio ou comentário, acompanha a análise da redação por aqui.", `<a class="btn" href="#publicar">Publicar agora</a>`);
+    return `<div class="acc-bar"><h2>Solicitações</h2><small>Notícias, eventos, vagas, classificados, anúncios e comentários enviados para a redação.</small></div>${UI.chips("req", REQ_FILTERS, f)}
+      <div class="acc-list">${list.map((x) => { const [t, c] = STATUS[x.status] || STATUS.pendente, nw = Mine.isNew("req", x.id); return `<article class="card acc-card${nw ? " is-new" : ""}" data-cat="${KIND_CAT[x.kind]}">${Mine.thumb(x)}
+        <div class="acc-body"><div class="acc-top">${UI.badge(x.label, "", KIND_CAT[x.kind])}${nw ? `<span class="new-pill">Novo</span>` : ""}</div>
+        <h3>${x.href ? `<a href="${esc(x.href)}">${esc(x.title)}</a>` : esc(x.title)}</h3>${x.on ? `<p class="acc-on">Na notícia: ${esc(x.on)}</p>` : ""}
+        <div class="meta"><span>${icon("clock", 15)}Enviado ${timeAgo(x.createdAt).toLowerCase()}</span>${x.reviewedAt ? `<span>${x.status === "aprovada" ? "Aprovado" : "Analisado"} ${timeAgo(x.reviewedAt).toLowerCase()}</span>` : ""}</div>
+        ${Mine.steps(x.status)}${x.status === "recusada" ? `<p class="acc-reason">${x.reason ? `Motivo: ${esc(x.reason)}` : "A redação não informou o motivo."}</p>` : ""}</div>
+        <div class="acc-side">${UI.badge(t, c)}${x.kind === "comment" && x.status === "aprovada" ? "" : `<button class="icon-btn" data-act="${x.del}" data-id="${esc(x.id)}" aria-label="Excluir" title="Excluir">${icon("trash", 18)}</button>`}</div></article>`; }).join("") || `<div class="card empty"><p>Nada com a situação “${esc(f)}”.</p></div>`}</div>`;
+  },
+  /* Linha do tempo curta: enviado, em análise, resultado. */
+  steps(st) {
+    const done = st === "pendente" ? 1 : 2, end = st === "recusada" ? "Não publicado" : "Publicado";
+    return `<ol class="acc-steps" data-st="${st}">${["Enviado", "Em análise", end].map((t, i) => `<li class="${i <= done ? "on" : ""}">${t}</li>`).join("")}</ol>`;
+  },
+
+  pubTab() {
+    const all = Mine.published().map((x) => { const k = kindOf(x), live = DB.get(k, x.newsId); return { x, k, live }; });
+    if (!all.length) return UI.empty("Nada publicado ainda", "O que a redação aprovar aparece aqui, com link para a página no portal.", `<a class="btn" href="#publicar">Publicar agora</a>`);
+    const labels = { news: "Notícias", events: "Eventos", jobs: "Vagas", classifieds: "Classificados", ads: "Anúncios" }, kinds = Object.keys(labels).filter((k) => all.some((i) => i.k === k));
+    const f = ["Todos", ...kinds.map((k) => labels[k])].includes(state.filters.pub) ? state.filters.pub : "Todos", list = f === "Todos" ? all : all.filter((i) => labels[i.k] === f);
+    return `<div class="acc-bar"><h2>Minhas publicações</h2><small>O que foi aprovado e está ou esteve no portal.</small></div>${UI.chips("pub", ["Todos", ...kinds.map((k) => labels[k])], f)}
+      <div class="acc-grid">${list.map(({ x, k, live }) => {
+        const s = SCHEMA[k], d = live || x, gone = !live, ended = k === "events" && live && live.date < Admin.today(), nw = Mine.isNew("pub", x.id);
+        const [t, c] = gone ? ["Retirado do portal", "ads"] : ended ? ["Encerrado", "draft"] : ["No ar", "ok"];
+        const info = { news: () => `${esc(d.category || "")} · ${plural(d.views || 0, "leitura", "leituras")}`, events: () => `${eventDate(d.date)}, ${esc(d.time)}`, jobs: () => `${esc(d.company)} · ${esc(d.type)}`, classifieds: () => `${esc(d.price)} · ${esc(d.neighborhood)}`, ads: () => esc(d.business) }[k]();
+        const href = gone ? "" : s.route ? `#${s.route}-${x.newsId}` : `#${KINDS[k].list}`;
+        return `<article class="card acc-pub${nw ? " is-new" : ""}" data-cat="${KIND_CAT[k]}">${d.image ? UI.media(d.image, "acc-pub-img") : `<span class="acc-pub-img ico">${UI.catIcon(KIND_CAT[k], 30, "lg", KINDS[k].icon)}</span>`}
+          <div class="acc-pub-body"><div class="acc-top">${UI.badge(KINDS[k].label, "", KIND_CAT[k])}${UI.badge(t, c)}${nw ? `<span class="new-pill">Novo</span>` : ""}</div>
+          <h3>${href ? `<a href="${esc(href)}">${esc(d[s.name])}</a>` : esc(d[s.name])}</h3><div class="meta"><span>${info}</span></div>
+          <div class="meta"><span>${icon("check", 15)}Publicado ${timeAgo(x.reviewedAt || d.createdAt || x.createdAt).toLowerCase()}</span></div></div></article>`;
+      }).join("") || `<div class="card empty"><p>Nada em “${esc(f)}”.</p></div>`}</div>`;
+  },
+
+  dataTab() {
+    const u = state.user;
+    return `<form class="card form" id="name-form" novalidate><h2 class="side-title" style="margin:0">Meus dados</h2><div class="field"><label for="p-name">Nome que aparece no portal</label><input id="p-name" maxlength="40" value="${esc(u.name)}" autocomplete="name"></div><p style="font-size:var(--fs-sm)">CPF: ${hideCpf(u.cpf)}. Para corrigir, fale com a redação.</p><p class="err" role="alert" hidden></p><div class="actions"><button class="btn">Salvar nome</button><button type="button" class="btn sec" data-act="reset-mine">Trocar senha</button></div></form>
+      <section class="card"><h2 class="side-title">Privacidade</h2><p style="font-size:var(--fs-sm);margin-bottom:14px">Você pode baixar tudo o que guardamos sobre você ou excluir sua conta a qualquer momento. Veja a <a href="#privacidade">Política de Privacidade</a>.</p><div class="actions"><button class="btn sec" data-act="export-data">${icon("download", 18)}Baixar meus dados</button><button class="btn danger" data-act="delete-account">Excluir minha conta</button></div></section>`;
+  },
+
+  /* Avisos para o sino: o que mudou desde a última visita às abas. */
+  notes() {
+    const fem = ["news", "jobs"], word = (x) => (x.status === "aprovada" ? "publicad" : "não publicad") + (fem.includes(x.kind) ? "a" : "o");
+    return Mine.fresh("req").slice(0, 5).map((x) => `<a class="menu-item" href="#conta-solicitacoes">${UI.catIcon(x.status === "aprovada" ? "utilidade" : "saude", 18, "", x.status === "aprovada" ? "check" : "x")}<span>${esc(x.label)} ${word(x)}<small>${esc(x.title.slice(0, 70))} · ${timeAgo(x.reviewedAt)}</small></span></a>`).join("");
+  },
+};

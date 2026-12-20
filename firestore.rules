@@ -68,7 +68,7 @@ service cloud.firestore {
     match /images/{id}      { allow get: if true;  allow write: if isAdmin(); }
     match /drafts/{id}      { allow read, write: if isAdmin(); }
 
-    // Notícias, eventos, vagas e anúncios enviados por leitores: só o autor e o administrador enxergam.
+    // Notícias, eventos, vagas, classificados e anúncios enviados por leitores: só o autor e o administrador enxergam.
     function category(c) { return c in ['Cidade', 'Trânsito', 'Saúde', 'Educação', 'Esporte', 'Cultura', 'Economia', 'Comunidade']; }
     function only(fields) { return data().keys().hasOnly(['uid', 'author', 'kind', 'createdAt', 'status'].concat(fields)); }
     function newsOk() {
@@ -87,6 +87,13 @@ service cloud.firestore {
         && text(data().title, 1, 80) && text(data().company, 1, 120) && text(data().type, 1, 30) && text(data().salary, 1, 120)
         && text(data().neighborhood, 1, 120) && text(data().description, 1, 4000) && text(data().contact, 1, 120);
     }
+    function classifiedOk() {
+      return only(['title', 'price', 'type', 'image', 'description', 'neighborhood', 'contact'])
+        && text(data().title, 1, 80) && text(data().price, 1, 30)
+        && data().type in ['Imóveis', 'Veículos', 'Móveis', 'Eletrônicos', 'Serviços e outros']
+        && text(data().description, 1, 4000) && text(data().neighborhood, 1, 120) && text(data().contact, 1, 120)
+        && jpeg(data().image, 100000);
+    }
     function adOk() {
       return only(['business', 'color', 'headline', 'description', 'image', 'cta', 'body', 'phone', 'address'])
         && text(data().business, 1, 50) && data().color.matches('^#[0-9a-fA-F]{6}$') && text(data().headline, 1, 90)
@@ -97,7 +104,7 @@ service cloud.firestore {
       allow read: if resource.data.uid == request.auth.uid || isAdmin();
       allow create: if verified() && isMe(data().uid)
         && data().status == 'pendente' && myName(data().author) && recent(data().createdAt)
-        && ((data().kind == 'news' && newsOk()) || (data().kind == 'events' && eventOk()) || (data().kind == 'jobs' && jobOk()) || (data().kind == 'ads' && adOk()))
+        && ((data().kind == 'news' && newsOk()) || (data().kind == 'events' && eventOk()) || (data().kind == 'jobs' && jobOk()) || (data().kind == 'ads' && adOk()) || (data().kind == 'classifieds' && classifiedOk()))
         && getAfter(userDoc(request.auth.uid)).data.lastPostAt == request.time;
       allow update: if isAdmin();
       allow delete: if isMe(resource.data.uid) || isAdmin();

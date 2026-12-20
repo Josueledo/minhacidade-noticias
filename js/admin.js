@@ -1,4 +1,5 @@
 /* Painel do administrador. Cada tipo de conteúdo é descrito por um esquema; lista e formulário são os mesmos para todos. */
+const pendingComments = () => DB.all("comments").filter((c) => !c.approved && !c.rejected);
 const cats = CATEGORIES.map((c) => c.name);
 const F = (key, label, type = "text", extra = {}) => ({ key, label, type, required: true, ...(type === "text" ? { max: 120 } : type === "area" ? { max: 4000 } : {}), ...extra });
 const NO_PHOTO = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 240"><path fill="#F0F3F9" d="M0 0h380v240H0z"/><path fill="none" stroke="#94A3B8" stroke-width="8" stroke-linejoin="round" d="M140 80h100v80H140zM140 145l32-30 25 24 16-14 27 25"/></svg>');
@@ -18,7 +19,7 @@ const SCHEMA = {
 const Admin = {
   side: (type) => {
     const item = (k, t, i, n) => sideLink([`painel-${k}`, t, i], k === type).replace("</a>", n ? `<span class="count">${n}</span></a>` : "</a>");
-    return `<aside class="side" aria-label="Painel"><nav class="card side-nav"><h2>Painel</h2>${item("dashboard", "Dashboard", "chart")}${item("enviadas", "Aprovar", "inbox", DB.pending().length)}${item("comments", "Comentários", "comment", DB.all("comments").filter((c) => !c.approved).length)}<h2>Conteúdo</h2>${Object.entries(SCHEMA).map(([k, s]) => item(k, s.title, s.icon)).join("")}<button class="side-link" data-act="logout">${icon("logout", 18)}Sair</button></nav></aside>`;
+    return `<aside class="side" aria-label="Painel"><nav class="card side-nav"><h2>Painel</h2>${item("dashboard", "Dashboard", "chart")}${item("enviadas", "Aprovar", "inbox", DB.pending().length)}${item("comments", "Comentários", "comment", pendingComments().length)}<h2>Conteúdo</h2>${Object.entries(SCHEMA).map(([k, s]) => item(k, s.title, s.icon)).join("")}<button class="side-link" data-act="logout">${icon("logout", 18)}Sair</button></nav></aside>`;
   },
 
   /* ---------- Dashboard ---------- */
@@ -30,7 +31,7 @@ const Admin = {
     const top = getNews().filter((x) => x.views).sort((a, b) => b.views - a.views).slice(0, 10), pct = (a, b) => b ? Math.round(a / b * 100) : 0;
     const tile = (t, v, d, h) => `<${h ? `a href="#${h}"` : "div"} class="card stat"><span>${t}</span><strong>${v}</strong><small>${d}</small></${h ? "a" : "div"}>`;
     return UI.pageHead("Dashboard", "Acessos do portal. Suas visitas como administrador não entram na conta.", `<div class="chips" style="margin:0" role="group" aria-label="Período">${[7, 30, 90].map((d) => `<button class="chip" data-act="days" data-days="${d}" aria-pressed="${d === days}">${d} dias</button>`).join("")}</div>`) +
-      `<div class="stats">${tile("Visitas hoje", n(today.visits || 0), `${n(today.reads || 0)} leituras hoje`)}${tile("Visitas no período", n(visits), `média de ${n(Math.round(visits / days))} por dia`)}${tile("Leituras no período", n(reads), visits ? `${(reads / visits).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} por visita` : "notícias abertas")}${tile("Para aprovar", n(DB.pending().length), `envios e ${plural(DB.all("comments").filter((c) => !c.approved).length, "comentário", "comentários")}`, "painel-enviadas")}</div>
+      `<div class="stats">${tile("Visitas hoje", n(today.visits || 0), `${n(today.reads || 0)} leituras hoje`)}${tile("Visitas no período", n(visits), `média de ${n(Math.round(visits / days))} por dia`)}${tile("Leituras no período", n(reads), visits ? `${(reads / visits).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} por visita` : "notícias abertas")}${tile("Para aprovar", n(DB.pending().length), `envios e ${plural(pendingComments().length, "comentário", "comentários")}`, "painel-enviadas")}</div>
       <section class="card"><h2 class="side-title">Visitas por dia</h2>${visits ? `<div class="bars" style="--n:${days}"><span class="axis" style="bottom:100%">${n(max)}</span>${list.map((d, i) => `<div class="bar-hit${i > days / 2 ? " end" : ""}" tabindex="0" aria-label="${label(d.id)}: ${d.visits || 0} visitas" data-tip="${label(d.id)} · ${plural(d.visits || 0, "visita", "visitas")} · ${plural(d.reads || 0, "leitura", "leituras")}"><i style="height:${(d.visits || 0) / max * 100}%"></i></div>`).join("")}</div><div class="bars-x"><span>${label(list[0].id)}</span><span>${label(list[Math.floor(days / 2)].id)}</span><span>${label(today.id)}</span></div>
         <details><summary>Ver em tabela</summary><div class="table"><table><thead><tr><th>Dia</th><th>Visitas</th><th>Leituras</th></tr></thead><tbody>${list.slice().reverse().map((d) => `<tr><td>${label(d.id)}</td><td>${n(d.visits || 0)}</td><td>${n(d.reads || 0)}</td></tr>`).join("")}</tbody></table></div></details>` : `<p>Ainda não há visitas neste período.</p>`}</section>
       <div class="dash"><section class="card"><h2 class="side-title">Leituras por editoria</h2>${reads ? byCat.map((c) => `<div class="hbar"><span>${c.name}</span><div><i style="width:${c.v / maxCat * 100}%"></i></div><b>${n(c.v)}</b></div>`).join("") : "Ainda não há leituras neste período."}</section>
@@ -55,9 +56,9 @@ const Admin = {
   },
 
   comments() {
-    const list = DB.all("comments").filter((c) => !c.approved).sort(byDate);
+    const list = pendingComments().sort(byDate);
     return UI.pageHead("Comentários", "Aprove o que pode aparecer nas notícias.") + (list.length ? `<div class="card comments">${list.map((c) => `<div class="comment"><span class="avatar">${esc(initials(c.name))}</span><div><b>${esc(c.name)}</b> · ${timeAgo(c.createdAt)}<p>${esc(c.text)}</p><a href="#noticia-${esc(c.newsId)}">${esc(DB.get("news", c.newsId)?.title || "Ver notícia")}</a></div>
-      <div class="actions"><button class="btn sm" data-act="approve" data-id="${esc(c.id)}">Aprovar</button><button class="btn sec sm" data-act="del-comment" data-id="${esc(c.id)}">Excluir</button></div></div>`).join("")}</div>` : UI.empty("Nenhum comentário pendente", "Os novos comentários aparecem aqui para aprovação."));
+      <div class="actions"><button class="btn sm" data-act="approve" data-id="${esc(c.id)}">Aprovar</button><button class="btn sec sm" data-act="reject-comment" data-id="${esc(c.id)}">Recusar</button></div></div>`).join("")}</div>` : UI.empty("Nenhum comentário pendente", "Os novos comentários aparecem aqui para aprovação."));
   },
 
   blank(type) {
@@ -112,8 +113,8 @@ const Admin = {
     try {
       const others = type === "news" && item.featured && status === "publicado" ? DB.all("news").filter((n) => n.featured && n.id !== item.id) : [];
       if (from && item.image && !item.photo) item.photo = await DB.submissionPhoto(from);
-      await DB.save(type, item, others, from ? [["patch", "submissions", from, { status: "aprovada", newsId: item.id }], ...(item.image ? [["del", "submissionPhotos", from]] : [])] : []);
-      if (from) DB.get("submissions", from).status = "aprovada";
+      await DB.save(type, item, others, from ? [["patch", "submissions", from, { status: "aprovada", newsId: item.id, reviewedAt: Date.now() }], ...(item.image ? [["del", "submissionPhotos", from]] : [])] : []);
+      if (from) Object.assign(DB.get("submissions", from), { status: "aprovada", newsId: item.id, reviewedAt: Date.now() });
     } catch (e) { err.textContent = e.code === "permission-denied" ? "O banco recusou a gravação. Saia e entre de novo no painel." : "Não foi possível salvar. Confira a internet e tente de novo."; err.hidden = false; btns.forEach((b) => { b.disabled = false; }); return; }
     state.draft = null; toast(status === "rascunho" ? "Rascunho salvo" : "Publicado no portal"); go(from ? "painel-enviadas" : `painel-${type}`);
   },

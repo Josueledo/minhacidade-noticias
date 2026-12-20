@@ -48,6 +48,19 @@ const DB = (() => {
     await b.commit();
   }
 
+  /* O que a pessoa conectada enviou e comentou: base das abas de Minha conta e dos avisos. */
+  const uid = () => auth.currentUser?.uid;
+  const mineLoad = () => Promise.all([
+    once("mine", async () => { const snap = await fs.collection("submissions").where("uid", "==", uid()).limit(150).get(); mem.submissions.forEach((x, id) => { if (x.uid === uid()) mem.submissions.delete(id); }); keep("submissions", snap); }),
+    once("mycomments", async () => { const snap = await fs.collection("comments").where("uid", "==", uid()).limit(150).get(); mem.comments.forEach((x, id) => { if (x.uid === uid() && !x.approved) mem.comments.delete(id); }); keep("comments", snap); }),
+  ]);
+  /* Situação atual de cada publicação aprovada: no ar, encerrada ou retirada pela redação. */
+  const gone = new Set();
+  const myItems = () => once("myitems", () => Promise.all([...mem.submissions.values()].filter((x) => x.uid === uid() && x.status === "aprovada" && x.newsId).map(async (x) => {
+    const s = TYPES.includes(x.kind) ? x.kind : "news"; if (mem[s].has(x.newsId)) return;
+    const d = await fs.collection(s).doc(x.newsId).get().catch(() => null); if (d?.exists) mem[s].set(d.id, { ...d.data(), id: d.id }); else gone.add(x.newsId);
+  })));
+
   const published = (id) => { const n = mem.news.get(id); return n && n.status !== "rascunho" ? n : null; };
 
   const now = () => firebase.firestore.FieldValue.serverTimestamp();
@@ -61,6 +74,9 @@ const DB = (() => {
   };
 
   return {
+    refreshMine() { ["mine", "mycomments", "myitems"].forEach((k) => loaded.delete(k)); gone.clear(); },
+    isGone: (id) => gone.has(id),
+    myComments: () => [...mem.comments.values()].filter((x) => x.uid === auth.currentUser?.uid),
     refreshPending() { loaded.delete("pending"); loaded.delete("subs"); },
     ready: () => !!fs,
     all: (s) => [...mem[s].values()],
@@ -110,25 +126,25 @@ const DB = (() => {
       mem.submissions.set(id, { ...doc, id });
     },
     async submissionPhoto(id) { const d = await fs.collection("submissionPhotos").doc(id).get(); return d.exists ? d.data().data : ""; },
-    async reject(id, reason) { await write([["patch", "submissions", id, { status: "recusada", reason }], ...(mem.submissions.get(id).image ? [["del", "submissionPhotos", id]] : [])]); mem.submissions.get(id).status = "recusada"; },
+    async reject(id, reason) { await write([["patch", "submissions", id, { status: "recusada", reason, reviewedAt: Date.now() }], ...(mem.submissions.get(id).image ? [["del", "submissionPhotos", id]] : [])]); Object.assign(mem.submissions.get(id), { status: "recusada", reason, reviewedAt: Date.now() }); },
     async delSubmission(id) { const x = mem.submissions.get(id); await write([["del", "submissions", id], ...(x.status === "pendente" && x.image ? [["del", "submissionPhotos", id]] : [])]); mem.submissions.delete(id); },
 
     /* Acessos: soma 1 nos totais do dia (horário de Brasília), sem guardar quem acessou. */
     hit(fields) { const inc = firebase.firestore.FieldValue.increment; fs.collection("stats").doc(day(0)).set(Object.fromEntries(fields.map((f) => [f, inc(1)])), { merge: true }).catch(() => {}); },
     day, async loadStats(days) { const snap = await fs.collection("stats").where(firebase.firestore.FieldPath.documentId(), ">=", day(days - 1)).get(); mem.stats.clear(); keep("stats", snap); },
-    forgetPrivate() { for (const s of TYPES) mem[s].forEach((x, id) => { if (x.status === "rascunho") mem[s].delete(id); }); mem.comments.forEach((c, id) => { if (!c.approved) mem.comments.delete(id); }); mem.submissions.clear(); mem.stats.clear(); ["drafts", "pending", "subs", "mine"].forEach((k) => loaded.delete(k)); },
+    forgetPrivate() { for (const s of TYPES) mem[s].forEach((x, id) => { if (x.status === "rascunho") mem[s].delete(id); }); mem.comments.forEach((c, id) => { if (!c.approved || c.uid) mem.comments.delete(id); }); gone.clear(); mem.submissions.clear(); mem.stats.clear(); ["drafts", "pending", "subs", "mine", "mycomments", "myitems"].forEach((k) => loaded.delete(k)); },
 
     async prepare(name, arg, isAdmin) {
-      await base();
+      await Promise.all([base(), auth.currentUser && !isAdmin ? mineLoad() : null]);
+      if (name === "conta" && arg === "publicacoes" && auth.currentUser && !isAdmin) await myItems();
       if (name === "painel" && isAdmin) await admin();
       const detail = { noticia: "news", anuncio: "ads", evento: "events", classificado: "classifieds" }[name];
       if (detail) { if (isAdmin) await admin(); await one(detail, arg); }
       if (name === "noticia") await once(`c-${arg}`, async () => keep("comments", await fs.collection("comments").where("newsId", "==", arg).where("approved", "==", true).limit(200).get()));
-      if (name === "conta" && auth.currentUser && !isAdmin) await once("mine", async () => keep("submissions", await fs.collection("submissions").where("uid", "==", auth.currentUser.uid).limit(100).get()));
       if (name === "classificados" || name === "busca") await list("classifieds");
       if (name === "empregos" || name === "busca") await list("jobs");
     },
-    isReady: (name, arg, isAdmin) => loaded.has("news") && loaded.has("ads") && loaded.has("events") && (!isAdmin || name !== "painel" || (loaded.has("drafts") && loaded.has("pending") && loaded.has("subs"))) && (name !== "conta" || isAdmin || !auth.currentUser || loaded.has("mine")) && (name !== "classificados" || loaded.has("classifieds")) && (name !== "empregos" || loaded.has("jobs")) && (name !== "busca" || (loaded.has("classifieds") && loaded.has("jobs"))) && (name !== "noticia" || loaded.has(`c-${arg}`)),
+    isReady: (name, arg, isAdmin) => loaded.has("news") && loaded.has("ads") && loaded.has("events") && (!isAdmin || name !== "painel" || (loaded.has("drafts") && loaded.has("pending") && loaded.has("subs"))) && (isAdmin || !auth.currentUser || (loaded.has("mine") && loaded.has("mycomments") && (name !== "conta" || arg !== "publicacoes" || loaded.has("myitems")))) && (name !== "classificados" || loaded.has("classifieds")) && (name !== "empregos" || loaded.has("jobs")) && (name !== "busca" || (loaded.has("classifieds") && loaded.has("jobs"))) && (name !== "noticia" || loaded.has(`c-${arg}`)),
 
     /* Foto grande, buscada só quando aparece em destaque ou na página da publicação. */
     async photo(id) { if (!photos.has(id)) { const d = await fs.collection("images").doc(id).get(); photos.set(id, d.exists ? d.data().data : null); } return photos.get(id); },
@@ -152,8 +168,10 @@ const DB = (() => {
       if (s === "news") (await fs.collection("comments").where("newsId", "==", id).limit(400).get()).docs.forEach((d) => { ops.push(["del", "comments", d.id]); mem.comments.delete(d.id); });
       await write(ops); mem[s].delete(id); photos.delete(id);
     },
-    async addComment({ id, ...x }, uid) { await write([["patch", "users", uid, { lastCommentAt: now() }], ["set", "comments", id, { ...x, uid }]]); },
-    async approve(id) { const c = mem.comments.get(id), n = published(c.newsId); await write([["patch", "comments", id, { approved: true }], ...(n ? [["inc", "news", c.newsId, { comments: 1 }]] : [])]); c.approved = true; if (n) n.comments = (n.comments || 0) + 1; },
+    async addComment({ id, ...x }, uid) { await write([["patch", "users", uid, { lastCommentAt: now() }], ["set", "comments", id, { ...x, uid }]]); mem.comments.set(id, { ...x, uid, id }); },
+    async approve(id) { const c = mem.comments.get(id), n = published(c.newsId); await write([["patch", "comments", id, { approved: true, reviewedAt: Date.now() }], ...(n ? [["inc", "news", c.newsId, { comments: 1 }]] : [])]); c.approved = true; if (n) n.comments = (n.comments || 0) + 1; },
+    /* Recusado fica guardado para quem comentou ver a resposta; nunca aparece no portal. */
+    async rejectComment(id) { const reviewedAt = Date.now(); await write([["patch", "comments", id, { rejected: true, reviewedAt }]]); Object.assign(mem.comments.get(id), { rejected: true, reviewedAt }); },
     async delComment(id) { const c = mem.comments.get(id), n = published(c.newsId); await write([["del", "comments", id], ...(c.approved && n ? [["inc", "news", c.newsId, { comments: -1 }]] : [])]); mem.comments.delete(id); if (c.approved && n) n.comments = Math.max(0, (n.comments || 0) - 1); },
     view(id) { const n = mem.news.get(id); if (n) fs.collection("news").doc(id).update({ views: firebase.firestore.FieldValue.increment(1) }).then(() => { n.views = (n.views || 0) + 1; }).catch(() => {}); },
   };
