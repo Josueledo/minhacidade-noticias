@@ -32,9 +32,10 @@ const utilidade = () => { const u = UTILITY, p = u.police, f = u.pharmacy;
 
 const Pages = {
   inicio() {
-    const all = getNews(), hero = all.find((n) => n.featured) || all[0], rest = all.filter((n) => n !== hero), shown = rest.slice(0, state.limit);
-    return { nav: "inicio", html: (hero ? UI.hero(hero) : "") + `<div class="section-head"><h2>Últimas notícias</h2><a href="#noticias">Ver todas</a></div>` +
-      (shown.length ? UI.feed(shown, getAds()) : UI.empty(hero ? "Mais notícias em breve" : "Nenhuma notícia publicada", "As próximas notícias aparecem aqui.") + UI.promo("anuncio", "wide only-small")) + moreButton(rest.length) };
+    const all = getNews(), hero = all.find((n) => n.featured) || all[0];
+    if (!hero) return { nav: "inicio", html: UI.empty("Nenhuma notícia publicada", "As próximas notícias aparecem aqui.") };
+    const rest = all.filter((n) => n !== hero);
+    return { nav: "inicio", layout: "single home", html: `<div class="d-only">${Home.desktop(hero, rest)}</div><div class="m-only">${Home.mobile(hero, rest)}</div>` };
   },
   noticias(cat) {
     const names = CATEGORIES.map((c) => c.name), active = names.find((n) => catSlug(n) === cat) || "Todas";
@@ -118,17 +119,35 @@ const profileItems = () => !state.user ? menuLink(["entrar", "Entrar", "lock"]) 
   : (() => { const c = Mine.counts(), n = (v) => v ? `<span class="count">${v}</span>` : ""; return menuLink(["publicar", "Publicar", "send"]) + menuLink(["conta-solicitacoes", "Solicitações", "inbox"]).replace("</a>", `${n(c.req)}</a>`) + menuLink(["conta-publicacoes", "Minhas publicações", "grid"]).replace("</a>", `${n(c.pub)}</a>`) + menuLink(["conta-dados", "Meus dados", "user"]) + logoutItem; })();
 
 const Shell = {
-  header() {
+  /* Faixa fina do computador: data, manchete mais lida e redes. */
+  topbar() {
+    const hot = [...getNews()].sort((a, b) => (b.views || 0) - (a.views || 0))[0], d = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    return `<div class="wrap"><span class="tb-date">${icon("calendar", 14)}${d}</span>${hot ? `<a class="tb-hot" href="#noticia-${esc(hot.id)}"><em>Em alta</em>${esc(hot.title)}</a>` : "<span></span>"}
+      <span class="tb-social">${instaUrl() ? `<a href="${instaUrl()}" target="_blank" rel="noopener noreferrer" aria-label="Instagram">${brandIcon("instagram", 16)}</a>` : ""}<a href="https://wa.me/${SITE.whatsapp}" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp da redação">${brandIcon("whatsapp", 16)}</a></span></div>`;
+  },
+  header(nav) {
     const last = state.seen, news = getNews().slice(0, 4), u = state.user, mine = Mine.counts(), notes = Mine.notes(), mineN = mine.req + mine.pub, unread = news.filter((n) => n.createdAt > last).length + mine.req;
-    return `<div class="wrap"><button class="icon-btn only-mobile" data-act="drawer" aria-label="Abrir menu">${icon("menu", 24)}</button><a class="brand" href="#inicio" aria-label="${SITE.name}, início">${BRAND}</a>
+    const greet = nav === "inicio" ? `<a class="greet" href="#${u ? "conta" : "entrar"}"><i class="avatar">${u ? (u.admin ? "AD" : esc(initials(u.name))) : icon("user", 20)}</i><span><b>Olá${u && !u.admin ? `, ${esc(u.name.split(" ")[0])}` : u ? ", administrador" : "!"}</b><small>O que você quer saber hoje?</small></span></a>` : "";
+    return `<div class="wrap${greet ? " has-greet" : ""}">${greet}<a class="brand" href="#inicio" aria-label="${SITE.name}, início">${BRAND}</a>
     <form class="search" id="search" role="search"><label class="sr" for="q">Buscar</label><input id="q" type="search" placeholder="Buscar notícias, eventos ou assuntos..." value="${esc(state.q)}" autocomplete="off"><button aria-label="Buscar">${icon("search")}</button></form>
+    ${u?.admin ? "" : `<a class="cta-pub" href="#publicar"><span>${icon("send", 18)}</span><b>Envie sua notícia<small>Grátis, com revisão da redação</small></b></a>`}
     <div class="header-actions"><button class="icon-btn only-mobile" data-act="search-toggle" aria-label="Buscar">${icon("search", 22)}</button>
     <div class="pop"><button class="icon-btn" data-act="menu" data-menu="notif" aria-expanded="false" aria-label="Notificações${unread ? `, ${unread} novas` : ""}">${icon("bell", 22)}${unread ? `<span class="dot">${unread}</span>` : ""}</button>
     <div class="menu notif" id="notif" hidden>${notes ? `<div class="menu-head"><b>Suas solicitações</b>Respostas da redação</div>${notes}<a class="menu-more" href="#conta-solicitacoes">Ver todas</a>` : ""}<div class="menu-head"><b>Notificações</b>Últimas publicações do portal</div>${news.map((n) => `<a class="menu-item" href="#noticia-${esc(n.id)}">${UI.img(n.image)}<span>${esc(n.title)}<small>${esc(n.category)} · ${timeAgo(n.createdAt)}</small></span></a>`).join("")}</div></div>
     <div class="pop profile"><button class="profile-btn" data-act="menu" data-menu="profile" aria-expanded="false" aria-label="Perfil"><i class="avatar" style="font-style:normal">${u ? (u.admin ? "AD" : esc(initials(u.name))) : icon("user", 20)}</i><span>${u ? (u.admin ? "Admin" : esc(u.name.split(" ")[0] || "Conta")) : "Visitante"}</span>${icon("down", 16)}${mineN ? `<span class="dot sm" aria-label="${mineN} novidades na sua conta">${mineN}</span>` : ""}</button>
     <div class="menu" id="profile" hidden><div class="menu-head"><b>${u ? esc(u.name) : "Visitante"}</b>${u ? esc(u.email) : "Você está lendo sem conta"}</div>${profileItems()}</div></div></div></div>`;
   },
-  nav: (active) => `<div class="wrap"><ul>${NAV.map(([h, t, i, c]) => `<li><a class="nav-item" href="#${h}" data-cat="${c}" ${active === h ? 'aria-current="page"' : ""}>${icon(i, 16)}${t}</a></li>`).join("")}<li class="pop"><button class="nav-item" data-cat="marca" data-act="menu" data-menu="mais" aria-expanded="false" ${active === "mais" ? 'aria-current="page"' : ""}>Mais${icon("down", 16)}</button><div class="menu" id="mais" hidden>${MORE.map(menuLink).join("")}</div></li></ul></div>`,
+  nav: (active) => `<div class="wrap"><button class="icon-btn nav-menu" data-act="drawer" aria-label="Abrir menu">${icon("menu", 22)}</button><ul>${NAV.map(([h, t, i, c]) => `<li><a class="nav-item" href="#${h}" data-cat="${c}" ${active === h ? 'aria-current="page"' : ""}>${icon(i, 16)}${t}</a></li>`).join("")}<li class="pop"><button class="nav-item" data-cat="marca" data-act="menu" data-menu="mais" aria-expanded="false" ${active === "mais" ? 'aria-current="page"' : ""}>Mais${icon("down", 16)}</button><div class="menu" id="mais" hidden>${MORE.map(menuLink).join("")}</div></li></ul></div>`,
+  footer: () => `<div class="wrap foot-grid"><div class="foot-brand"><a class="brand" href="#inicio">${BRAND}</a><p>Notícias, serviços e oportunidades de ${SITE.city}, feitos por quem vive a cidade.</p>
+      <span class="tb-social">${instaUrl() ? `<a href="${instaUrl()}" target="_blank" rel="noopener noreferrer" aria-label="Instagram">${brandIcon("instagram", 18)}</a>` : ""}<a href="https://wa.me/${SITE.whatsapp}" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp da redação">${brandIcon("whatsapp", 18)}</a></span></div>
+    ${[["Explorar", NAV.slice(0, 6)], ["Participe", [["publicar", "Publicar"], ["publicar-classificado", "Anunciar classificado"], ["publicar-vaga", "Divulgar vaga"], ["anuncie", "Anuncie aqui"]]], ["Portal", [["sobre", "Sobre"], ["privacidade", "Privacidade"], ["termos", "Termos de uso"], [state.user ? "conta" : "entrar", state.user ? "Minha conta" : "Entrar"]]]].map(([t, l]) => `<nav aria-label="${t}"><h2>${t}</h2>${l.map(([h, x]) => `<a href="#${h}">${x}</a>`).join("")}</nav>`).join("")}</div>
+    <div class="wrap foot-bottom"><span>© ${new Date().getFullYear()} ${SITE.name}. Todos os direitos reservados.</span><span>Redação: ${esc(SITE.newsroomPhone)}</span></div>`,
+  /* Barra de abas do celular. "Menu" abre a gaveta com o resto. */
+  tabbar(active) {
+    const c = state.user && !state.user.admin ? Mine.counts() : { req: 0, pub: 0 }, n = c.req + c.pub;
+    const tabs = [["inicio", "Início", "home"], ["noticias", "Notícias", "news"], ["publicar", "Publicar", "send"], ["utilidade", "Utilidade", "shield"]];
+    return `${tabs.map(([h, t, i]) => `<a href="#${h}" ${active === h ? 'aria-current="page"' : ""}>${icon(i, 22)}<span>${t}</span></a>`).join("")}<button data-act="drawer" aria-label="Menu${n ? `, ${n} novidades` : ""}">${icon("menu", 22)}<span>Menu</span>${n ? `<i class="dot">${n}</i>` : ""}</button>`;
+  },
   left: (side) => `<aside class="side" aria-label="Editorias"><nav class="card side-nav"><h2>Editorias</h2>${CATEGORIES.map((c) => sideLink([`noticias-${catSlug(c.name)}`, c.name, c.icon, catKey(c.name)], c.name === side)).join("")}</nav>
     ${UI.promo("anuncio", "slim")}
     <section class="card about">${CITY_ART}<div><h2>${SITE.city}</h2>Notícias locais feitas por quem vive a cidade.<br><a href="#sobre">Sobre o portal</a></div></section></aside>`,

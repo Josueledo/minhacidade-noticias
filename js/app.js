@@ -64,9 +64,9 @@ function draw(keepScroll) {
   current = hash;
   if (["entrar", "cadastro"].includes(hash) && state.user) return go(isAdmin() ? "painel" : "conta");
   const p = resolve(hash), layout = p.layout || "";
-  $("header").innerHTML = Shell.header(); $("nav").innerHTML = Shell.nav(p.nav);
+  $("topbar").innerHTML = Shell.topbar(); $("header").innerHTML = Shell.header(p.nav); $("nav").innerHTML = Shell.nav(p.nav); $("footer").innerHTML = Shell.footer(); $("tabbar").innerHTML = Shell.tabbar(p.nav);
   $("layout").className = `wrap layout ${layout}`;
-  $("layout").innerHTML = (layout === "single" ? "" : p.left || Shell.left(p.side)) + `<main class="main" id="main" tabindex="-1" style="outline:0">${p.html}</main>` + (layout ? "" : Shell.right());
+  $("layout").innerHTML = (layout.startsWith("single") ? "" : p.left || Shell.left(p.side)) + `<main class="main" id="main" tabindex="-1" style="outline:0">${p.html}</main>` + (layout ? "" : Shell.right());
   $("drawer").dataset.nav = p.nav || "";
   document.title = p.title ? `${p.title} | ${SITE.name}` : SITE.name;
   closeDrawer();
