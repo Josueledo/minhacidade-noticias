@@ -455,3 +455,9 @@ dialog { border: 0; border-radius: var(--r-lg); padding: var(--xl); max-width: 4
   .footer .wrap.foot-grid { grid-template-columns: 1fr 1fr; gap: 24px; padding-block: 32px 20px; } .foot-brand { grid-column: 1 / -1; }
 }
 @media (max-width: 767px) { .event > .media { display: none; } }
+
+/* Marca minimalista: só o nome */
+.brand .wordmark { font-size: 1.5rem; font-weight: 800; letter-spacing: -.03em; line-height: 1; color: var(--text); }
+.brand .wordmark i { font-style: normal; color: var(--primary); }
+.footer .brand .wordmark { color: #fff; } .footer .brand .wordmark i { color: #7FB0EA; }
+@media (max-width: 767px) { .brand .wordmark { font-size: 1.25rem; } }
