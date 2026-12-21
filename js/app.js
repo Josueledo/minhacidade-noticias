@@ -5,7 +5,9 @@ if (self !== top) { document.documentElement.innerHTML = ""; throw new Error("Ab
 const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { /* sem armazenamento */ } } };
 const state = { user: null, q: "", limit: 9, filters: {}, draft: null, seen: +store.get("mc-seen") || Date.now() - 4 * 36e5 };
 const $ = (id) => document.getElementById(id);
-let current = "";
+let current = "", lastNav = "";
+/* Ordem das abas do celular: define a direção da animação ao trocar de aba. */
+const TABS = ["inicio", "noticias", "empregos", "publicar", "utilidade"];
 
 function go(hash) { if (location.hash.slice(1) === hash) render(); else location.hash = hash; }
 function toast(text) { $("toast").innerHTML = icon("check", 18) + esc(text); $("toast").hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { $("toast").hidden = true; }, 3000); }
@@ -57,6 +59,13 @@ function afterDraw(hash) {
   if (n && n.status !== "rascunho" && !isAdmin() && !viewed.has(id)) { viewed.add(id); DB.view(id); DB.hit(["reads", catSlug(n.category)]); }
 }
 
+/* Troca de página: o conteúdo desliza (celular) ou sobe suave (computador); a barra de abas faz o ícone saltar. */
+function pageIn(nav) {
+  const a = TABS.indexOf(lastNav), b = TABS.indexOf(nav), l = $("layout"), t = $("tabbar");
+  l.dataset.go = a >= 0 && b >= 0 && a !== b ? (b > a ? "next" : "prev") : "up"; lastNav = nav || "";
+  l.classList.remove("page-in"); void l.offsetWidth; l.classList.add("page-in");
+  t.classList.add("tb-go"); clearTimeout(pageIn.t); pageIn.t = setTimeout(() => t.classList.remove("tb-go"), 600);
+}
 function draw(keepScroll) {
   const hash = location.hash.slice(1) || "inicio", changed = hash !== current;
   if (changed) { state.limit = 9; if (hash !== "busca" && current) state.q = ""; if (state.draft && hash !== state.draft.route) state.draft = null; }
@@ -68,6 +77,9 @@ function draw(keepScroll) {
   $("layout").className = `wrap layout ${layout}`;
   $("layout").innerHTML = (layout.startsWith("single") ? "" : p.left || Shell.left(p.side)) + `<main class="main" id="main" tabindex="-1" style="outline:0">${p.html}</main>` + (layout ? "" : Shell.right());
   $("drawer").dataset.nav = p.nav || "";
+  const tb = $("tabbar"), ti = TABS.indexOf(p.nav); if (ti >= 0) tb.style.setProperty("--i", ti); tb.style.setProperty("--on", ti >= 0 ? 1 : 0);
+  if (changed) pageIn(p.nav);
+  Theme.sync();
   document.title = p.title ? `${p.title} | ${SITE.name}` : SITE.name;
   closeDrawer();
   if (changed && keepScroll !== true) scrollTo(0, 0);
@@ -83,9 +95,10 @@ const actions = {
   drawer() {
     const d = $("drawer"); clearTimeout(drawerTimer); d.innerHTML = Shell.drawer(d.dataset.nav);
     [...d.querySelector("nav").children].forEach((el, i) => el.style.setProperty("--i", Math.min(i, 12)));
-    d.hidden = false; void d.offsetWidth; d.classList.add("open"); document.body.style.overflow = "hidden"; d.querySelector("[data-act=drawer-close]").focus({ preventScroll: true });
+    Theme.sync(); d.hidden = false; void d.offsetWidth; d.classList.add("open"); document.body.style.overflow = "hidden"; d.querySelector("[data-act=drawer-close]").focus({ preventScroll: true });
   },
   "drawer-close": closeDrawer,
+  theme() { Theme.toggle(); },
   "search-toggle"(b) { const on = $("search").classList.toggle("open"); b.setAttribute("aria-expanded", on); if (on) $("q").focus({ preventScroll: true }); },
   async more(b) { state.limit += 8; if (DB.hasMore()) { b.disabled = true; try { await DB.loadMore(); } catch (e) { toast("Não foi possível carregar mais"); } } render(true); },
   retry() { render(); },
@@ -130,7 +143,7 @@ async function takeFile(file) { if (!file) return; const d = state.draft; try { 
 const fail = (form, text) => { const e = form.querySelector(".err"); e.textContent = text; e.hidden = false; };
 
 document.addEventListener("click", (e) => {
-  const b = e.target.closest("[data-act]"); if (!e.target.closest(".pop") || e.target.closest(".menu a, .menu button")) closeMenus();
+  const b = e.target.closest("[data-act]"); if (!e.target.closest(".pop") || e.target.closest(".menu a, .menu button:not(.theme-item)")) closeMenus();
   if (e.target === $("drawer")) return closeDrawer();
   if (b) { e.preventDefault(); actions[b.dataset.act](b); return; }
   const a = e.target.closest('a[href^="#"]'); if (a) { closeDrawer(); if (a.hash === location.hash) scrollTo(0, 0); }

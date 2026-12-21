@@ -114,9 +114,11 @@ const MORE = [["sobre", "Sobre o portal", "info"], ["anuncie", "Anuncie aqui", "
 const menuLink = ([h, t, i]) => `<a class="menu-item" href="#${h}">${icon(i, 18)}${t}</a>`;
 const sideLink = ([h, t, i, c], on) => `<a class="side-link" href="#${h}"${c ? ` data-cat="${c}"` : ""} ${on ? 'aria-current="page"' : ""}>${c ? UI.catIcon(c, 15, "sm", i) : icon(i, 18)}${t}</a>`;
 const logoutItem = `<button class="menu-item" data-act="logout">${icon("logout", 18)}Sair</button>`;
-const profileItems = () => !state.user ? menuLink(["entrar", "Entrar", "lock"]) + menuLink(["cadastro", "Criar conta", "user"])
+const themeIcons = (n) => `<span class="i-moon">${icon("moon", n)}</span><span class="i-sun">${icon("sun", n)}</span>`;
+const themeItem = `<button class="menu-item theme-item" data-act="theme" role="switch" aria-checked="false">${themeIcons(18)}<span>Tema escuro</span><i class="switch" aria-hidden="true"></i></button>`;
+const profileItems = () => themeItem + (!state.user ? menuLink(["entrar", "Entrar", "lock"]) + menuLink(["cadastro", "Criar conta", "user"])
   : isAdmin() ? menuLink(["painel", "Painel do administrador", "grid"]) + menuLink(["painel-news-novo", "Nova notícia", "plus"]) + menuLink(["conta", "Minha conta", "user"]) + logoutItem
-  : (() => { const c = Mine.counts(), n = (v) => v ? `<span class="count">${v}</span>` : ""; return menuLink(["publicar", "Publicar", "send"]) + menuLink(["conta-solicitacoes", "Solicitações", "inbox"]).replace("</a>", `${n(c.req)}</a>`) + menuLink(["conta-publicacoes", "Minhas publicações", "grid"]).replace("</a>", `${n(c.pub)}</a>`) + menuLink(["conta-dados", "Meus dados", "user"]) + logoutItem; })();
+  : (() => { const c = Mine.counts(), n = (v) => v ? `<span class="count">${v}</span>` : ""; return menuLink(["publicar", "Publicar", "send"]) + menuLink(["conta-solicitacoes", "Solicitações", "inbox"]).replace("</a>", `${n(c.req)}</a>`) + menuLink(["conta-publicacoes", "Minhas publicações", "grid"]).replace("</a>", `${n(c.pub)}</a>`) + menuLink(["conta-dados", "Meus dados", "user"]) + logoutItem; })());
 
 const Shell = {
   /* Faixa fina do computador: data, manchete mais lida e redes. */
@@ -131,7 +133,7 @@ const Shell = {
     return `<div class="wrap${greet ? " has-greet" : ""}">${greet}<a class="brand" href="#inicio" aria-label="${SITE.name}, início">${BRAND}</a>
     <form class="search" id="search" role="search"><label class="sr" for="q">Buscar</label><input id="q" type="search" placeholder="Buscar notícias, eventos ou assuntos..." value="${esc(state.q)}" autocomplete="off"><button aria-label="Buscar">${icon("search")}</button></form>
     ${u?.admin ? "" : `<a class="cta-pub" href="#publicar"><span>${icon("send", 18)}</span><b>Envie sua notícia<small>Grátis, com revisão da redação</small></b></a>`}
-    <div class="header-actions"><button class="icon-btn only-mobile" data-act="search-toggle" aria-label="Buscar">${icon("search", 22)}</button>
+    <div class="header-actions"><button class="icon-btn theme-btn" data-act="theme" aria-label="Alternar tema claro e escuro">${themeIcons(21)}</button><button class="icon-btn only-mobile" data-act="search-toggle" aria-label="Buscar">${icon("search", 22)}</button>
     <div class="pop"><button class="icon-btn" data-act="menu" data-menu="notif" aria-expanded="false" aria-label="Notificações${unread ? `, ${unread} novas` : ""}">${icon("bell", 22)}${unread ? `<span class="dot">${unread}</span>` : ""}</button>
     <div class="menu notif" id="notif" hidden>${notes ? `<div class="menu-head"><b>Suas solicitações</b>Respostas da redação</div>${notes}<a class="menu-more" href="#conta-solicitacoes">Ver todas</a>` : ""}<div class="menu-head"><b>Notificações</b>Últimas publicações do portal</div>${news.map((n) => `<a class="menu-item" href="#noticia-${esc(n.id)}">${UI.img(n.image)}<span>${esc(n.title)}<small>${esc(n.category)} · ${timeAgo(n.createdAt)}</small></span></a>`).join("")}</div></div>
     <div class="pop profile"><button class="profile-btn" data-act="menu" data-menu="profile" aria-expanded="false" aria-label="Perfil"><i class="avatar" style="font-style:normal">${u ? (u.admin ? "AD" : esc(initials(u.name))) : icon("user", 20)}</i><span>${u ? (u.admin ? "Admin" : esc(u.name.split(" ")[0] || "Conta")) : "Visitante"}</span>${icon("down", 16)}${mineN ? `<span class="dot sm" aria-label="${mineN} novidades na sua conta">${mineN}</span>` : ""}</button>
@@ -145,7 +147,7 @@ const Shell = {
   /* Barra de abas do celular. "Menu" abre a gaveta com o resto. */
   tabbar(active) {
     const c = state.user && !state.user.admin ? Mine.counts() : { req: 0, pub: 0 }, n = c.req + c.pub;
-    const tabs = [["inicio", "Início", "home"], ["noticias", "Notícias", "news"], ["publicar", "Publicar", "send"], ["utilidade", "Utilidade", "shield"]];
+    const tabs = [["inicio", "Início", "home"], ["noticias", "Notícias", "news"], ["empregos", "Empregos", "briefcase"], ["publicar", "Publicar", "send"], ["utilidade", "Utilidade", "shield"]];
     return `${tabs.map(([h, t, i]) => `<a href="#${h}" ${active === h ? 'aria-current="page"' : ""}>${icon(i, 22)}<span>${t}</span></a>`).join("")}<button data-act="drawer" aria-label="Menu${n ? `, ${n} novidades` : ""}">${icon("menu", 22)}<span>Menu</span>${n ? `<i class="dot">${n}</i>` : ""}</button>`;
   },
   left: (side) => `<aside class="side" aria-label="Editorias"><nav class="card side-nav"><h2>Editorias</h2>${CATEGORIES.map((c) => sideLink([`noticias-${catSlug(c.name)}`, c.name, c.icon, catKey(c.name)], c.name === side)).join("")}</nav>
@@ -154,7 +156,7 @@ const Shell = {
   right: () => `<aside class="side" aria-label="Destaques"><section class="card"><h2 class="side-title">Principais Notícias</h2>${getNews().length ? UI.rank(getNews().sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 3)) : "As mais lidas aparecem aqui."}</section>
     <section class="card"><h2 class="side-title">Próximos Eventos<a href="#eventos">Ver todos</a></h2>${getEvents().slice(0, 3).map(UI.eventMini).join("") || "Nenhum evento previsto."}</section>
     <section class="promo big">${UI.badge("Publicidade", "", "publicidade")}<h2>Sua marca em destaque na cidade</h2><p>Banners e posts patrocinados para o comércio local, sempre identificados.</p><a class="btn sec sm" href="#anuncie">Ver formatos</a></section></aside>`,
-  drawer: (active) => `<div role="dialog" aria-label="Menu" aria-modal="true"><header><a class="brand" href="#inicio">${BRAND}</a><button class="icon-btn" data-act="drawer-close" aria-label="Fechar menu">${icon("x", 24)}</button></header><nav>${NAV.map((n) => sideLink(n, n[0] === active)).join("")}${MORE.map((n) => sideLink(n)).join("")}
+  drawer: (active) => `<div role="dialog" aria-label="Menu" aria-modal="true"><header><a class="brand" href="#inicio">${BRAND}</a><span class="dr-tools"><button class="icon-btn theme-btn" data-act="theme" aria-label="Alternar tema claro e escuro">${themeIcons(21)}</button><button class="icon-btn" data-act="drawer-close" aria-label="Fechar menu">${icon("x", 24)}</button></span></header><nav>${NAV.map((n) => sideLink(n, n[0] === active)).join("")}${MORE.map((n) => sideLink(n)).join("")}
     <h2>Editorias</h2>${CATEGORIES.map((c) => sideLink([`noticias-${catSlug(c.name)}`, c.name, c.icon, catKey(c.name)])).join("")}<h2>${state.user ? "Sua conta" : "Acesso"}</h2>${profileItems()}</nav></div>`,
 };
 

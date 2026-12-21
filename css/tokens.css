@@ -6,7 +6,7 @@
   --bg: #F5F7FC; --surface: #FFFFFF; --surface-2: #F0F3F9; --border: #E1E7F0;
   --text: #17233D; --text-2: #64748B; --text-muted: #94A3B8;
   --success: #16A36A; --warning: #F59E0B; --danger: #DC3545; --sponsored: #64748B; --sponsored-bg: #E9EEF5;
-  --civic: #0F2C6E; --civic-accent: #FF8A96;
+  --civic: #0F2C6E; --civic-accent: #FF8A96; --footer-bg: #0A1020;
   --cat: var(--primary); --cat-light: var(--primary-light); --cat-dark: var(--primary-dark); /* padrão; as categorias vêm de js/categories.js */
   --font: Inter, Arial, sans-serif;
   --fs-xs: 12px; --fs-sm: 14px; --fs-base: 16px; --fs-lg: 18px; --fs-xl: 22px; --fs-2xl: 28px; --fs-3xl: 36px;
@@ -14,4 +14,15 @@
   --r-sm: 6px; --r-btn: 8px; --r-md: 10px; --r-lg: 14px; --r-xl: 18px; --r-pill: 999px;
   --sh-card: 0 2px 8px rgba(20, 40, 80, .04); --sh-header: 0 2px 8px rgba(20, 40, 80, .03); --sh-hover: 0 5px 18px rgba(20, 40, 80, .09);
   --max: 1440px; --header-h: 86px; --nav-h: 52px; --pad: 24px; --gap: 24px;
+}
+
+/* Tema escuro: só troca os valores; o resto do CSS usa as mesmas variáveis. */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --primary: #2F80ED; --primary-dark: #2468CF; --primary-light: #16294A; --secondary: #1F2D4A;
+  --bg: #0B1220; --surface: #131C2E; --surface-2: #1A2740; --border: #25324D;
+  --text: #E9EFF9; --text-2: #A3B1C9; --text-muted: #73829C;
+  --success: #2FBF84; --warning: #F5A623; --danger: #EF5B68; --sponsored: #A3B1C9; --sponsored-bg: #1E2A42;
+  --civic: #14306F; --civic-accent: #FF9AA5; --footer-bg: #070B14;
+  --sh-card: 0 2px 10px rgba(0, 0, 0, .35); --sh-header: 0 2px 10px rgba(0, 0, 0, .3); --sh-hover: 0 8px 24px rgba(0, 0, 0, .5);
 }
