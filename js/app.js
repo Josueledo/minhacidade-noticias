@@ -7,14 +7,21 @@ const state = { user: null, q: "", limit: 9, filters: {}, draft: null, seen: +st
 const $ = (id) => document.getElementById(id);
 let current = "", lastNav = "";
 /* Ordem das abas do celular: define a direção da animação ao trocar de aba. */
-const TABS = ["inicio", "empregos", "publicar", "utilidade"];
+const TABS = TABBAR.map((t) => t[0]);
 
 function go(hash) { if (location.hash.slice(1) === hash) render(); else location.hash = hash; }
 function toast(text) { $("toast").innerHTML = icon("check", 18) + esc(text); $("toast").hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { $("toast").hidden = true; }, 3000); }
 function closeMenus() { document.querySelectorAll(".menu").forEach((m) => { m.hidden = true; }); document.querySelectorAll("[data-menu]").forEach((b) => b.setAttribute("aria-expanded", "false")); }
 let drawerTimer;
 /* O menu mobile desliza ao abrir e fechar; só some de vez (hidden) depois da animação. */
-function closeDrawer() { const d = $("drawer"); if (d.hidden || closeDrawer.hold) return; d.classList.remove("open"); document.body.style.overflow = ""; clearTimeout(drawerTimer); drawerTimer = setTimeout(() => { d.hidden = true; }, 330); }
+function closeDrawer() { const d = $("drawer"); if (d.hidden || !d.classList.contains("open")) return; d.classList.remove("open"); const sh = d.querySelector(".sheet"); if (sh) sh.style.transform = ""; document.body.style.overflow = ""; clearTimeout(drawerTimer); drawerTimer = setTimeout(() => { d.hidden = true; }, 380); if (d.contains(document.activeElement) || document.activeElement === document.body) $("bubble").focus({ preventScroll: true }); }
+/* Arrastar a folha para baixo fecha o menu. */
+(() => { let y0 = 0, t0 = 0, dy = 0, sh = null;
+  document.addEventListener("pointerdown", (e) => { const g = e.target.closest?.("#drawer [data-grab]"); if (!g || e.target.closest("button")) return; sh = g.closest(".sheet"); y0 = e.clientY; t0 = performance.now(); dy = 0; sh.classList.add("dragging"); sh.setPointerCapture?.(e.pointerId); });
+  document.addEventListener("pointermove", (e) => { if (!sh) return; dy = Math.max(0, e.clientY - y0); sh.style.transform = `translateY(${dy}px)`; });
+  const end = () => { if (!sh) return; const v = dy / Math.max(1, performance.now() - t0); sh.classList.remove("dragging"); if (dy > 110 || v > .6) closeDrawer(); else sh.style.transform = ""; sh = null; };
+  document.addEventListener("pointerup", end); document.addEventListener("pointercancel", end);
+})();
 function confirmBox(title, text, action) {
   const d = $("dialog"); d.innerHTML = `<form method="dialog"><h2>${title}</h2><p>${text}</p><div class="actions"><button class="btn sec" value="no">Cancelar</button><button class="btn danger" value="yes">${action}</button></div></form>`;
   d.returnValue = "no"; d.showModal(); return new Promise((ok) => { d.onclose = () => ok(d.returnValue === "yes"); });
@@ -42,10 +49,17 @@ async function render(keepScroll) {
   if (name === "conta" && !admin && !current.startsWith("conta")) DB.refreshMine();
   if (!DB.ready()) return message("Portal em configuração", "O banco de dados ainda não foi conectado. Volte em breve.");
   if (!DB.isReady(name, arg, admin)) {
-    if ($("main")) $("main").style.opacity = .5; else message("Carregando notícias", "Só um instante.");
+    loading();
     try { await DB.prepare(name, arg, admin); if (dash) await DB.loadStats(state.filters.days || 30); } catch (e) { console.error(e); if (mine === turn) message("Não foi possível carregar", "Confira sua internet e tente de novo.", `<button class="btn" data-act="retry">Tentar de novo</button>`); return; }
   } else if (["noticia", "anuncio", "evento", "classificado"].includes(name)) { try { await DB.prepare(name, arg, admin); } catch (e) { /* mostra o que já está em memória */ } }
   if (mine === turn) draw(keepScroll);
+}
+/* Esqueleto enquanto carrega: a pessoa já vê a forma da página. */
+function loading() {
+  if ($("main") && current) { $("main").style.opacity = .5; return; }
+  if (!$("nav").innerHTML) { $("header").innerHTML = Shell.header(); $("nav").innerHTML = Shell.nav(); }
+  const row = `<div class="sk-row"><i class="sk"></i><span><i class="sk"></i><i class="sk"></i><i class="sk short"></i></span></div>`;
+  $("layout").className = "wrap layout single"; $("layout").innerHTML = `<main class="main" id="main" tabindex="-1" aria-busy="true" aria-label="Carregando"><i class="sk sk-hero"></i>${row.repeat(4)}</main>`;
 }
 function message(title, text, action = "") {
   if (!$("nav").innerHTML) { $("header").innerHTML = Shell.header(); $("nav").innerHTML = Shell.nav(); }
@@ -72,7 +86,7 @@ function draw(keepScroll) {
   current = hash;
   if (["entrar", "cadastro"].includes(hash) && state.user) return go(isAdmin() ? "painel" : "conta");
   const p = resolve(hash), layout = p.layout || "";
-  $("topbar").innerHTML = Shell.topbar(); $("header").innerHTML = Shell.header(p.nav); $("nav").innerHTML = Shell.nav(p.nav); $("footer").innerHTML = Shell.footer(); const tabs = Shell.tabbar(p.nav); if ($("tabs").dataset.html !== tabs) { $("tabs").innerHTML = tabs; $("tabs").dataset.html = tabs; }
+  $("topbar").innerHTML = Shell.topbar(); $("header").innerHTML = Shell.header(p.nav); $("nav").innerHTML = Shell.nav(p.nav); $("footer").innerHTML = Shell.footer(); if (!$("tabs").children.length) $("tabs").innerHTML = Shell.tabbar(); [...$("tabs").children].forEach((a) => { if (a.hash === `#${p.nav}`) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }); Shell.bubble();
   $("layout").className = `wrap layout ${layout}`;
   $("layout").innerHTML = (layout.startsWith("single") ? "" : p.left || Shell.left(p.side)) + `<main class="main" id="main" tabindex="-1" style="outline:0">${p.html}</main>` + (layout ? "" : Shell.right());
   $("drawer").dataset.nav = p.nav || "";
@@ -96,9 +110,11 @@ const actions = {
   menu(b) { const m = $(b.dataset.menu), open = m.hidden; closeMenus(); m.hidden = !open; b.setAttribute("aria-expanded", open); if (open && b.dataset.menu === "notif") { state.seen = Date.now(); store.set("mc-seen", state.seen); const left = Mine.counts().req, d = b.querySelector(".dot"); if (d) { if (left) d.textContent = left; else d.remove(); } } },
   drawer() {
     const d = $("drawer"); clearTimeout(drawerTimer); d.innerHTML = Shell.drawer(d.dataset.nav);
-    [...d.querySelector("nav").children].forEach((el, i) => el.style.setProperty("--i", Math.min(i, 12)));
-    Theme.sync(); d.hidden = false; Pill.drawer(); void d.offsetWidth; d.classList.add("open"); document.body.style.overflow = "hidden"; d.querySelector("[data-act=drawer-close]").focus({ preventScroll: true });
+    d.querySelectorAll(".sheet-body > *, .s-tile").forEach((el, i) => el.style.setProperty("--i", Math.min(i, 14)));
+    Theme.sync(); d.hidden = false; void d.offsetWidth; d.classList.add("open"); document.body.style.overflow = "hidden"; d.querySelector("[data-act=drawer-close]").focus({ preventScroll: true });
   },
+  skip() { $("main")?.focus(); },
+  "search-open"() { closeDrawer(); setTimeout(() => { const b = document.querySelector("[data-act=search-toggle]"); if (b && !$("search").classList.contains("open")) actions["search-toggle"](b); else $("q").focus(); }, 200); },
   "drawer-close": closeDrawer,
   theme() { Theme.toggle(); },
   "search-toggle"(b) { const on = $("search").classList.toggle("open"); b.setAttribute("aria-expanded", on); if (on) $("q").focus({ preventScroll: true }); },
@@ -158,8 +174,8 @@ document.addEventListener("click", (e) => {
   if (b) { e.preventDefault(); actions[b.dataset.act](b); return; }
   const a = e.target.closest('a[href^="#"]'); if (a) {
     const t = a.closest("#tabs"); if (t) Drop.to([...t.children].indexOf(a));
-    /* Na gaveta, a pílula escorrega até o item tocado antes de fechar. */
-    if (a.matches("#drawer .side-link") && !still() && Pill.pick(a)) { closeDrawer.hold = true; setTimeout(() => { closeDrawer.hold = false; closeDrawer(); }, 340); } else closeDrawer(); if (a.hash === location.hash) scrollTo(0, 0); }
+    if (t) navigator.vibrate?.(8);
+    closeDrawer(); if (a.hash === location.hash) scrollTo(0, 0); }
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeMenus(); closeDrawer(); } });
 document.addEventListener("submit", async (e) => {
@@ -202,13 +218,14 @@ const idle = () => Date.now() - (+store.get("cc-active") || 0) > IDLE;
 setInterval(() => { if (isAdmin() && idle()) actions.logout(); }, 3e4);
 
 (async () => {
-  message("Carregando notícias", "Só um instante.");
+  loading();
   await DB.open((user, first) => { const left = state.user && !user; state.user = user; if (!first && left) { DB.forgetPrivate(); state.draft = null; render(); } });
   if (isAdmin() && idle()) { await DB.logout(); state.user = null; }
   render();
   /* Conta uma visita por sessão. Administradores não contam. */
   try { if (DB.ready() && !isAdmin() && !sessionStorage.getItem("cc-visit")) { sessionStorage.setItem("cc-visit", "1"); DB.hit(["visits", matchMedia("(max-width: 767px)").matches ? "mobile" : "desktop"]); } } catch (e) { /* sem armazenamento */ }
 })();
+setTimeout(() => Wiggle($("bubble")), 1400);
 $("totop").innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/><circle class="p" cx="24" cy="24" r="21" pathLength="1"/></svg>${icon("up", 20)}`;
 document.addEventListener("input", (e) => { if (e.target.id === "util-q") utilFilter(); if (e.target.closest("#editor")) fillBar(); });
 document.addEventListener("change", (e) => { if (e.target.closest("#editor")) fillBar(); });

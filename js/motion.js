@@ -6,8 +6,8 @@ const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
    Duas bolas com mola: a da frente sai na hora e a de trás demora. Entre elas há um "pescoço"
    líquido que estica, rompe quando fica longo e se junta de novo na chegada. */
 const Drop = (() => {
-  const R = 22, Y = 17, NECK = 92, HOME = { inicio: 0, noticias: 0, empregos: 1, publicar: 2, utilidade: 3 };
-  let at = -1, raf = 0, last = 0;
+  const R = 21, NECK = 86, HOME = { inicio: 0, empregos: 1, publicar: 2, utilidade: 3 };
+  let at = -1, raf = 0, last = 0, ty = 22;
   const a = { x: 0, v: 0 }, b = { x: 0, v: 0 }, s = { x: R, v: 0 };
   const el = (id) => document.getElementById(id), n1 = (v) => v.toFixed(1);
   const circle = (x, y, r) => `M${n1(x - r)} ${n1(y)}a${n1(r)} ${n1(r)} 0 1 0 ${n1(2 * r)} 0a${n1(r)} ${n1(r)} 0 1 0 ${n1(-2 * r)} 0Z`;
@@ -21,32 +21,35 @@ const Drop = (() => {
     return `M${f(p1)}C${f(w(...p1, g1 - P / 2, r1 * k))} ${f(w(...p3, g3 + P / 2, r2 * k))} ${f(p3)}L${f(p4)}C${f(w(...p4, g4 - P / 2, r2 * k))} ${f(w(...p2, g2 + P / 2, r1 * k))} ${f(p2)}Z`;
   }
   function paint() {
-    const d = Math.abs(a.x - b.x), r1 = Math.max(8, s.x), r2 = Math.max(6, s.x - d * .15), y1 = Y + Math.min(7, d * .07), y2 = Y + Math.min(12, d * .12);
-    el("drop-path").setAttribute("d", circle(a.x, y1, r1) + (d > .6 ? circle(b.x, y2, r2) + neck(a.x, y1, r1, b.x, y2, r2) : ""));
+    const d = Math.abs(a.x - b.x), r1 = s.x, r2 = Math.min(r1, Math.max(5, r1 - d * .14)), y1 = ty + Math.min(3, d * .03), y2 = ty + Math.min(5, d * .05);
+    el("drop-path").setAttribute("d", r1 < .8 ? "" : circle(a.x, y1, r1) + (d > .6 ? circle(b.x, y2, r2) + neck(a.x, y1, r1, b.x, y2, r2) : ""));
   }
-  const target = () => { const t = el("tabs").children[at]; return t ? el("tabs").offsetLeft + t.offsetLeft + t.offsetWidth / 2 : 0; };
+  /* Centro do ícone da aba escolhida, medido na própria ilha. */
+  const target = () => { const t = el("tabs").children[at]; if (!t) return a.x; const i = t.querySelector(".ic"), box = el("tabs").parentElement.getBoundingClientRect(), r = i.getBoundingClientRect(); ty = r.top - box.top + r.height / 2; return r.left - box.left + r.width / 2; };
+  const size = () => (at < 0 ? 0 : R);
   const spring = (o, to, k, c, dt) => { o.v += ((to - o.x) * k - o.v * c) * dt; o.x += o.v * dt; };
   function step(now) {
     const x = target(), dt = 1 / 240; let left = Math.min(.05, (now - last) / 1000 || .016); last = now;
     for (; left > 0; left -= dt) {
       spring(a, x, 230, 25, dt); spring(b, a.x, 130, 19, dt);
-      spring(s, Math.abs(x - a.x) > 10 ? R - 6 : R, 420, 15, dt); /* murcha na viagem e balança ao chegar */
+      spring(s, at >= 0 && Math.abs(x - a.x) > 10 ? R - 5 : size(), 420, 16, dt); /* murcha na viagem e balança ao chegar */
     }
-    if (Math.abs(x - a.x) + Math.abs(x - b.x) + Math.abs(R - s.x) + Math.abs(a.v) * .02 + Math.abs(b.v) * .02 + Math.abs(s.v) * .02 < .25) { set(); return; }
+    if (Math.abs(x - a.x) + Math.abs(x - b.x) + Math.abs(size() - s.x) + Math.abs(a.v) * .02 + Math.abs(b.v) * .02 + Math.abs(s.v) * .02 < .25) { set(); return; }
     paint(); raf = requestAnimationFrame(step);
   }
-  function set() { cancelAnimationFrame(raf); raf = 0; a.x = b.x = target(); a.v = b.v = s.v = 0; s.x = R; paint(); }
+  function set() { cancelAnimationFrame(raf); raf = 0; a.x = b.x = target(); a.v = b.v = s.v = 0; s.x = size(); paint(); }
   function to(i) {
     [...el("tabs").children].forEach((t, k) => t.classList.toggle("on", k === i));
-    const first = at < 0 || !el("tabs").offsetWidth; if (i === at && !first) return; at = i;
+    const first = !el("tabs").offsetWidth || !Drop.ready; if (i === at && !first) return; const jump = at < 0 && i >= 0; at = i; Drop.ready = true;
+    if (jump) { a.x = b.x = target(); a.v = b.v = 0; } /* reaparece no lugar, crescendo */
     if (first || still()) return set();
     if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); }
   }
   addEventListener("resize", () => { if (at >= 0) set(); });
-  return { to, nav: (nav) => to(HOME[nav] ?? 4), set, busy: () => !!raf };
+  return { to, nav: (nav) => to(HOME[nav] ?? -1), set, busy: () => !!raf, ready: false };
 })();
 
-/* ---------- Pílula dos menus (computador e gaveta) ----------
+/* ---------- Pílula do menu do computador ----------
    Desliza do item anterior ao novo, esticando no caminho. */
 const Pill = {
   was: null,
@@ -64,15 +67,6 @@ const Pill = {
     const u = ul.getBoundingClientRect(), r = on.getBoundingClientRect(), to = { l: r.left - u.left, t: r.top - u.top, w: r.width, h: r.height }, li = document.createElement("li");
     li.className = "nav-pill"; li.setAttribute("aria-hidden", "true"); li.dataset.cat = on.dataset.cat; ul.prepend(li);
     const same = Pill.was && Math.abs(Pill.was.l - to.l) < 1; Pill.glide(li, Pill.was || to, to, "x"); if (same || !Pill.was) li.getAnimations().forEach((x) => x.finish()); Pill.was = to;
-  },
-  box: (a) => ({ l: a.offsetLeft, t: a.offsetTop, w: a.offsetWidth, h: a.offsetHeight }),
-  drawer() {
-    const nav = document.querySelector("#drawer nav"), on = nav.querySelector(".side-link[aria-current]"), i = document.createElement("i"); i.className = "dr-pill"; nav.append(i);
-    if (on) { i.dataset.cat = on.dataset.cat || "marca"; Object.assign(i.style, (({ l, t, w, h }) => ({ left: `${l}px`, top: `${t}px`, width: `${w}px`, height: `${h}px` }))(Pill.box(on))); } else i.hidden = true;
-  },
-  pick(link) {
-    const nav = link.parentElement, i = nav.querySelector(".dr-pill"), on = nav.querySelector(".side-link[aria-current]"); if (!i || on === link) return false;
-    on?.removeAttribute("aria-current"); link.setAttribute("aria-current", "page"); i.hidden = false; i.dataset.cat = link.dataset.cat || "marca"; Pill.glide(i, on && Pill.box(on), Pill.box(link), "y"); return true;
   },
 };
 

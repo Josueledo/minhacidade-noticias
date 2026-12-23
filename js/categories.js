@@ -4,15 +4,15 @@
    O CSS lê as variáveis --cat, --cat-light e --cat-dark geradas abaixo; não há hex nas folhas de estilo. */
 const CATEGORY_THEME = {
   /* Abas do menu */
-  inicio:        { name: "Início",            color: "#142B4A", light: "#E9EEF5", dark: "#0D1D33", icon: "home" },
-  noticias:      { name: "Notícias",          color: "#1769AA", light: "#E8F2FC", dark: "#104C80", icon: "news" },
+  inicio:        { name: "Início",            color: "#121A33", light: "#ECE9F2", dark: "#121A33", icon: "home" },
+  noticias:      { name: "Notícias",          color: "#2346D6", light: "#E7ECFC", dark: "#1B37AA", icon: "news" },
   eventos:       { name: "Eventos",           color: "#7552B8", light: "#F0EAFE", dark: "#54388B", icon: "calendar" },
   utilidade:     { name: "Utilidade Pública", color: "#26945F", light: "#E6F5EC", dark: "#176A40", icon: "shield" },
   classificados: { name: "Classificados",     color: "#087F8C", light: "#E4F5F5", dark: "#075C65", icon: "tag" },
   empregos:      { name: "Empregos",          color: "#E99A25", light: "#FFF4E1", dark: "#A9630C", icon: "briefcase" },
   publicar:      { name: "Publicar",          color: "#D6336C", light: "#FDECF2", dark: "#A61E4D", icon: "send" },
-  publicidade:   { name: "Publicidade",       color: "#142B4A", light: "#E9EEF5", dark: "#0D1D33", icon: "megaphone" },
-  marca:         { name: "Portal",            color: "#0862C9", light: "#E7F0FC", dark: "#064A9B", icon: "info" },
+  publicidade:   { name: "Publicidade",       color: "#121A33", light: "#ECE9F2", dark: "#121A33", icon: "megaphone" },
+  marca:         { name: "Portal",            color: "#2346D6", light: "#E7ECFC", dark: "#1B37AA", icon: "info" },
   /* Editorias de notícia: cada uma com a sua cor */
   cidade:        { name: "Cidade",            color: "#1769AA", light: "#E8F2FC", dark: "#104C80", icon: "city" },
   transito:      { name: "Trânsito",          color: "#E8590C", light: "#FFF0E6", dark: "#A63E06", icon: "car" },

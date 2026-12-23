@@ -4,7 +4,7 @@ const Theme = (() => {
   const KEY = "mc-theme", root = document.documentElement;
   const read = () => { try { return localStorage.getItem(KEY); } catch (e) { return null; } };
   const system = () => (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-  const apply = (t) => { root.dataset.theme = t; const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = t === "dark" ? "#0B1220" : "#0862C9"; };
+  const apply = (t) => { root.dataset.theme = t; const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = t === "dark" ? "#0C0F17" : "#F4F1EA"; };
   const get = () => root.dataset.theme;
   const sync = () => document.querySelectorAll('[data-act="theme"][role="switch"]').forEach((b) => b.setAttribute("aria-checked", get() === "dark"));
   const toggle = () => {

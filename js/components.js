@@ -38,7 +38,7 @@ const UI = {
   badge: (text, cls = "", cat = "") => `<span class="badge ${cls}"${cat ? ` data-cat="${catKey(cat)}"` : ""}>${esc(text)}</span>`,
   /* Quadrado colorido com o ícone da categoria. */
   catIcon: (cat, size = 18, cls = "", name = "") => { const k = catKey(cat); return `<span class="cat-icon ${cls}" data-cat="${k}" aria-hidden="true">${icon(name || CATEGORY_THEME[k].icon, size)}</span>`; },
-  logo: (ad, cls = "") => `<span class="logo ${cls}" style="background:${/^#[0-9a-f]{6}$/i.test(ad.color) ? ad.color : "#14213D"}" aria-hidden="true">${esc(initials(ad.business))}</span>`,
+  logo: (ad, cls = "") => `<span class="logo ${cls}" style="background:${/^#[0-9a-f]{6}$/i.test(ad.color) ? ad.color : "#121A33"}" aria-hidden="true">${esc(initials(ad.business))}</span>`,
   date: (s) => { const d = localDate(s); return `<span class="date" data-cat="eventos"><strong>${d.getDate()}</strong>${d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}</span>`; },
   empty: (title, text, action = "") => `<div class="card empty"><h2>${title}</h2><p>${text}</p>${action}</div>`,
   pageHead: (title, text, action = "", cat = "") => `<header class="page-head"${cat ? ` data-cat="${catKey(cat)}"` : ""}><div class="${cat ? "with-icon" : ""}">${cat ? UI.catIcon(cat, 22, "lg") : ""}<div><h1>${title}</h1>${text ? `<p>${text}</p>` : ""}</div></div>${action}${cat ? `<span class="ph-art" aria-hidden="true">${icon(CATEGORY_THEME[catKey(cat)].icon, 150)}</span>` : ""}</header>`,
@@ -76,5 +76,5 @@ const UI = {
   facts: (list) => `<div class="facts">${list.map(([k, v]) => `<div>${k}<b>${esc(v)}</b></div>`).join("")}</div>`,
 };
 
-const CITY_ART = `<svg viewBox="0 0 180 96" aria-hidden="true"><path fill="#E7F0FC" d="M0 0h180v96H0z"/><circle cx="142" cy="24" r="10" fill="#fff"/><path fill="#BBD5F5" d="M0 60 34 38l30 20 34-26 40 28 42-18v54H0z"/><path fill="#7FB0EA" d="M14 52h20v44H14zM112 44h22v52h-22zM148 56h20v40h-20z"/><path fill="#0862C9" d="M40 62h22v34H40zM90 58h18v38H90z"/><path fill="#064A9B" d="M66 50h20v46H66zM66 50l10-18 10 18z"/><path fill="#fff" d="M73 76a3 3 0 0 1 6 0v20h-6zM74 57h4v6h-4zM45 68h4v5h-4zM53 68h4v5h-4zM45 78h4v5h-4zM53 78h4v5h-4zM95 64h3v5h-3zM101 64h3v5h-3zM95 74h3v5h-3zM101 74h3v5h-3zM118 52h3v5h-3zM125 52h3v5h-3zM118 62h3v5h-3zM125 62h3v5h-3zM19 60h3v5h-3zM26 60h3v5h-3zM153 64h3v5h-3zM160 64h3v5h-3z"/><path fill="#14213D" d="M0 92h180v4H0z"/></svg>`;
-const BRAND = `<span class="wordmark">Carlos <i>Chagas</i></span>`;
+const CITY_ART = `<svg viewBox="0 0 180 96" aria-hidden="true"><path fill="#E7ECFC" d="M0 0h180v96H0z"/><circle cx="142" cy="24" r="10" fill="#fff"/><path fill="#C9D3FF" d="M0 60 34 38l30 20 34-26 40 28 42-18v54H0z"/><path fill="#93A7FF" d="M14 52h20v44H14zM112 44h22v52h-22zM148 56h20v40h-20z"/><path fill="#2346D6" d="M40 62h22v34H40zM90 58h18v38H90z"/><path fill="#1B37AA" d="M66 50h20v46H66zM66 50l10-18 10 18z"/><path fill="#fff" d="M73 76a3 3 0 0 1 6 0v20h-6zM74 57h4v6h-4zM45 68h4v5h-4zM53 68h4v5h-4zM45 78h4v5h-4zM53 78h4v5h-4zM95 64h3v5h-3zM101 64h3v5h-3zM95 74h3v5h-3zM101 74h3v5h-3zM118 52h3v5h-3zM125 52h3v5h-3zM118 62h3v5h-3zM125 62h3v5h-3zM19 60h3v5h-3zM26 60h3v5h-3zM153 64h3v5h-3zM160 64h3v5h-3z"/><path fill="#121A33" d="M0 92h180v4H0z"/></svg>`;
+const BRAND = `<span class="wordmark">Carlos <i>Chagas</i><em aria-hidden="true"></em></span>`;
