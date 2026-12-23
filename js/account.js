@@ -50,14 +50,14 @@ Object.assign(Pages, {
 
   publicar(slug) {
     const kind = Object.keys(KINDS).find((k) => KINDS[k].slug === slug);
-    if (!kind) return { nav: "publicar", html: UI.pageHead("Publicar", "Escolha o que você quer enviar. A redação revisa, pode editar o texto e publica se for aprovado. Acompanhe tudo em Minha conta.") + `<div class="grid choose">${Object.values(KINDS).map((k) => `<article class="card tile"><div>${icon(k.icon, 28)}<h3><a href="#publicar-${k.slug}">${k.label}</a></h3><p>${k.slug === "anuncio" ? "Divulgue sua empresa no feed, com selo de patrocinado." : k.text}</p></div></article>`).join("")}</div>` };
-    const K = KINDS[kind], head = backLink("publicar", "Publicar") + UI.pageHead(K.title, `${K.text}${kind === "ads" ? "" : " A redação revisa antes de publicar."}`);
+    if (!kind) return { nav: "publicar", html: UI.pageHead("Publicar", "Escolha o que você quer enviar. A redação revisa, pode editar o texto e publica se for aprovado. Acompanhe tudo em Minha conta.", "", "publicar") + `<div class="grid choose">${Object.values(KINDS).map((k) => `<article class="card tile" data-cat="${{ noticia: "noticias", evento: "eventos", vaga: "empregos", classificado: "classificados", anuncio: "publicidade" }[k.slug] || "publicar"}"><div><span class="cat-icon lg" aria-hidden="true">${icon(k.icon, 22)}</span><h3><a href="#publicar-${k.slug}">${k.label}</a></h3><p>${k.slug === "anuncio" ? "Divulgue sua empresa no feed, com selo de patrocinado." : k.text}</p></div></article>`).join("")}</div>` };
+    const K = KINDS[kind], head = backLink("publicar", "Publicar") + UI.pageHead(K.title, `${K.text}${kind === "ads" ? "" : " A redação revisa antes de publicar."}`, "", { news: "noticias", events: "eventos", jobs: "empregos", classifieds: "classificados", ads: "publicidade" }[kind]);
     if (isAdmin()) return { nav: "publicar", html: head + UI.empty("Você é administrador", "Você publica direto pelo painel, sem aprovação.", `<a class="btn" href="#painel-${kind}-novo">${SCHEMA[kind].neu}</a>`) };
     const gate = accountGate("publicar"); if (gate) return { nav: "publicar", html: head + gate };
     const route = `publicar-${slug}`;
     if (state.draft?.route !== route) state.draft = { type: kind, id: "novo", route, reader: true, v: { ...Admin.blank(kind), photo: "", rights: false, ...(kind === "news" ? { author: state.user.name } : {}) } };
     const v = state.draft.v, fields = readerFields(kind).map((f) => Array.isArray(f) ? `<div class="row">${f.map((x) => Admin.field(x, v[x.key])).join("")}</div>` : Admin.field(f, v[f.key])).join("");
-    return { nav: "publicar", html: head + `<form class="card form" id="editor" novalidate>${fields}<p class="err" role="alert" hidden></p><div class="actions" style="align-items:center"><button class="btn">${icon("send", 18)}Enviar para aprovação</button><small>Enviado por ${esc(state.user.name)}.</small></div></form>
+    return { nav: "publicar", html: head + `<form class="card form" id="editor" novalidate><div class="fill" id="fill"><span></span><i><b></b></i></div>${fields}<p class="err" role="alert" hidden></p><div class="actions" style="align-items:center"><button class="btn">${icon("send", 18)}Enviar para aprovação</button><small>Enviado por ${esc(state.user.name)}.</small></div></form>
       <div class="section-head"><h2>Como pode ficar</h2></div><div class="preview" style="position:static"><div id="preview">${Admin.preview()}</div></div>` };
   },
 
@@ -76,7 +76,7 @@ Object.assign(Pages, {
   privacidade: () => ({ nav: "mais", title: "Política de Privacidade", html: UI.pageHead("Política de Privacidade", `Vale a partir de ${SITE.termsDate}.`) + `<article class="card article"><div class="prose" style="margin:0">
     <p class="lead">Coletamos o mínimo para o portal funcionar. Não vendemos dados, não usamos cookies de publicidade e não criamos perfil de quem lê.</p>
     <h2>Quem cuida dos dados</h2><p>O ${esc(SITE.name)}, portal de notícias de ${esc(SITE.city)}, é o controlador dos dados. Para qualquer assunto de privacidade, fale pelo telefone ou WhatsApp ${esc(SITE.newsroomPhone)}${SITE.newsroomEmail ? ` ou pelo e-mail ${esc(SITE.newsroomEmail)}` : ""}.</p>
-    <h2>Se você só lê o portal</h2><p>Contamos visitas, leituras por editoria e se o acesso veio de celular ou computador. São totais do dia, sem nome, endereço IP, localização ou identificador seu no nosso banco. Seu navegador guarda apenas preferências do próprio portal, como as notificações já vistas.</p>
+    <h2>Se você só lê o portal</h2><p>Contamos visitas, leituras por editoria e se o acesso veio de celular ou computador. São totais do dia, sem nome, endereço IP, localização ou identificador seu no nosso banco. Seu navegador guarda apenas preferências do próprio portal, como as notificações já vistas, o tema e os classificados que você salvou.</p>
     <h2>Se você cria uma conta</h2><p>Guardamos nome, CPF, e-mail, data do cadastro, a versão dos termos que você aceitou, o horário do seu último envio (para evitar spam) e o que você envia: notícias, eventos, vagas, anúncios, fotos e comentários. O CPF serve só para identificar quem é responsável por cada envio. Ele nunca aparece no portal nem no painel da redação, e só é consultado se houver abuso, disputa ou ordem de autoridade. A senha fica protegida no serviço de login do Google e nós não temos acesso a ela.</p>
     <h2>Para que usamos</h2><p>Para manter sua conta, analisar e publicar o que você envia (execução do serviço que você pediu) e para proteger o portal contra abuso e fraude (legítimo interesse). Também podemos guardar informações quando a lei exigir.</p>
     <h2>O que fica público</h2><p>O conteúdo aprovado e, em notícias e comentários, seu nome. Em eventos, vagas e anúncios aparecem os contatos que você preencher. Seu e-mail de login e seu CPF nunca são mostrados. As fotos são convertidas antes do envio, o que remove dados ocultos como a localização de onde foram tiradas.</p>
@@ -93,6 +93,11 @@ Object.assign(Pages, {
     <h2>Pedir correção ou remoção</h2><p>Se uma publicação tem erro ou atinge você, fale pelo WhatsApp ${esc(SITE.newsroomPhone)} com o link da página.</p></div></article>` }),
 });
 
+/* Barra "campos preenchidos" do formulário de envio. */
+function fillBar() {
+  const box = $("fill"); if (!box || !state.draft) return; const f = readerFields(state.draft.type).flat(), v = state.draft.v, n = f.filter((x) => x.type === "check" ? v[x.key] : String(v[x.key] || "").trim()).length;
+  box.querySelector("span").textContent = n === f.length ? "Tudo preenchido. Pode enviar!" : `${n} de ${f.length} campos preenchidos`; box.querySelector("b").style.width = `${n / f.length * 100}%`; box.classList.toggle("ok", n === f.length);
+}
 const Reader = {
   async send() {
     const form = $("editor"), v = state.draft.v, t = (k) => String(v[k] || "").trim();

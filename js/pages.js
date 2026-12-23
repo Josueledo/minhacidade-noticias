@@ -16,19 +16,44 @@ const phoneLink = (n, cls = "") => `<a class="phone ${cls}" href="${tel(n)}">${c
 const utilidade = () => { const u = UTILITY, p = u.police, f = u.pharmacy;
   return `<section class="util" aria-labelledby="util-t" data-cat="utilidade">
   <header class="util-head"><div><span class="kicker">Serviço ao cidadão · ${SITE.city} · MG</span><h2 id="util-t">Contatos e serviços</h2></div><a href="#noticias-cidade">Ver avisos da cidade ${icon("right", 14)}</a></header>
-  <div class="police"><div><span class="kicker">${icon("shield", 14)}Segurança pública · Polícia Militar de Minas Gerais (PMMG)</span><h3>${p.title}</h3><p>${p.text}</p></div>
+  <div class="util-tools"><label class="util-find">${icon("search", 18)}<span class="sr">Procurar telefone ou serviço</span><input id="util-q" type="search" placeholder="Procurar: farmácia, SAMU, ônibus..." autocomplete="off"></label>
+    <div class="seg util-seg" role="group" aria-label="Tipo de serviço">${[["", "Tudo", "grid"], ["policia", "Polícia", "shield"], ["farmacia", "Farmácias", "cross"], ["telefone", "Telefones", "phone"], ["onibus", "Ônibus", "bus"]].map(([v, t, i]) => `<button type="button" data-act="util" data-value="${v}" aria-pressed="${!v}">${icon(i, 16)}${t}</button>`).join("")}</div></div>
+  <div class="police" data-seg="policia"><div><span class="kicker">${icon("shield", 14)}Segurança pública · Polícia Militar de Minas Gerais (PMMG)</span><h3>${p.title}</h3><p>${p.text}</p></div>
     <div class="police-btns">${p.buttons.map(([l, n, t]) => `<a class="pbtn ${t}" href="${tel(n)}"><small>${l}</small><b>${n}</b></a>`).join("")}</div></div>
   <div class="util-grid">
-    <section class="util-col"><h3 class="util-title">${UI.catIcon("utilidade", 16, "sm", "cross")}Farmácia em Destaque / Plantão</h3>
+    <section class="util-col" data-seg="farmacia"><h3 class="util-title">${UI.catIcon("utilidade", 16, "sm", "cross")}Farmácia em Destaque / Plantão</h3>
       <div class="pharm"><span class="note">${f.note}</span><h4>${f.name}</h4><p>${icon("pin", 16)}${f.address}</p><p>${icon("clock", 16)}${f.schedule}</p>${phoneLink(f.phone, "big")}</div>
       <h4 class="util-sub">Farmácias no centro de ${SITE.city}</h4>${f.list.map(([n, a, t]) => `<div class="util-row"><span><b>${n}</b><small>${a}</small></span>${phoneLink(t)}</div>`).join("")}</section>
-    <section class="util-col"><h3 class="util-title">${UI.catIcon("utilidade", 16, "sm", "phone")}Telefones úteis — ${SITE.city} - MG</h3>
+    <section class="util-col" data-seg="telefone"><h3 class="util-title">${UI.catIcon("utilidade", 16, "sm", "phone")}Telefones úteis — ${SITE.city} - MG</h3>
       ${u.phones.map(([n, d, t]) => `<div class="util-row"><span><b>${n}</b><small>${d}</small></span>${phoneLink(t)}</div>`).join("")}</section>
-    <section class="util-col"><h3 class="util-title">${UI.catIcon("utilidade", 16, "sm", "bus")}Rodoviária e ônibus</h3>
+    <section class="util-col" data-seg="onibus"><h3 class="util-title">${UI.catIcon("utilidade", 16, "sm", "bus")}Rodoviária e ônibus</h3>
       ${u.buses.map(([r, c, h]) => `<div class="bus"><b>${r}</b><small>${c}</small><span>${h}</span></div>`).join("")}
       <div class="bus"><b>${u.station[0]}</b><small>${u.station[1]}</small></div></section>
-  </div></section>`;
+  </div><p class="util-none" role="status" hidden>Nada encontrado. Tente outra palavra.</p></section>`;
 };
+
+/* Filtra a página de Utilidade Pública enquanto a pessoa digita ou troca o tipo de serviço. */
+function utilFilter() {
+  const box = document.querySelector(".util"); if (!box) return; const words = norm($("util-q").value).split(/\s+/).filter(Boolean), seg = box.querySelector(".util-seg [aria-pressed=true]").dataset.value;
+  const has = (e) => words.every((w) => norm(e.textContent).includes(w)); let any = false;
+  box.querySelectorAll("[data-seg]").forEach((s) => {
+    let on = !seg || s.dataset.seg === seg; const own = words.length && has(s.querySelector("h3")), items = s.querySelectorAll(".pharm, .util-row, .bus");
+    if (items.length) { let left = 0; items.forEach((i) => { const ok = !words.length || own || has(i); i.hidden = !ok; left += ok; }); const sub = s.querySelector(".util-sub"); if (sub) sub.hidden = ![...s.querySelectorAll(".util-row")].some((r) => !r.hidden); on = on && left > 0; } else on = on && (!words.length || has(s));
+    s.hidden = !on; any = any || on;
+  });
+  box.classList.toggle("one", !!seg); box.querySelector(".util-none").hidden = any;
+}
+const newsView = () => store.get("mc-view") === "grade" ? "grade" : "lista";
+const viewSwitch = () => `<div class="seg icons" role="group" aria-label="Modo de exibição">${[["lista", "rows", "Ver em lista"], ["grade", "grid", "Ver em grade"]].map(([v, i, t]) => `<button data-act="view" data-value="${v}" aria-pressed="${newsView() === v}" aria-label="${t}">${icon(i, 18)}</button>`).join("")}</div>`;
+const readTime = (t) => `${Math.max(1, Math.round(String(t || "").split(/\s+/).length / 200))} min de leitura`;
+const priceOf = (p) => { const n = parseFloat(String(p).replace(/[^\d,]/g, "").replace(",", ".")); return isNaN(n) ? Infinity : n; };
+const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/* Calendário em faixa: de hoje até o último evento (mínimo de 2 semanas, máximo de 2 meses). */
+function dayStrip(list, day) {
+  const t = new Date(); t.setHours(0, 0, 0, 0); const n = Math.min(60, Math.max(14, Math.round((localDate(list[list.length - 1].date) - t) / 864e5) + 1));
+  return `<div class="days" role="group" aria-label="Escolher dia">${Array.from({ length: n }, (_, i) => { const d = new Date(t.getFullYear(), t.getMonth(), t.getDate() + i), iso = isoDay(d), c = list.filter((e) => e.date === iso).length;
+    return `<button data-act="filter" data-key="evd" data-value="${iso}" aria-pressed="${iso === day}" ${c ? "" : "disabled"} aria-label="${eventDate(iso)}, ${plural(c, "evento", "eventos")}"><small>${i ? d.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "") : "hoje"}</small><b>${d.getDate()}</b><small>${d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}</small>${c ? `<i>${"<u></u>".repeat(Math.min(3, c))}</i>` : ""}</button>`; }).join("")}</div>`;
+}
 
 const Pages = {
   inicio() {
@@ -40,14 +65,14 @@ const Pages = {
   noticias(cat) {
     const names = CATEGORIES.map((c) => c.name), active = names.find((n) => catSlug(n) === cat) || "Todas";
     const list = getNews().filter((n) => active === "Todas" || n.category === active);
-    return { nav: "noticias", side: active, html: UI.pageHead("Notícias", `O que acontece em ${SITE.city}, bairro a bairro.`, "", "noticias") + UI.chips("cat", ["Todas", ...names], active, "noticias") +
-      (list.length ? UI.feed(list.slice(0, state.limit), getAds()) + moreButton(list.length) : UI.empty(`Nada publicado em ${esc(active)}`, "Escolha outra editoria para continuar lendo.")) };
+    return { nav: "noticias", side: active, html: UI.pageHead("Notícias", `O que acontece em ${SITE.city}, bairro a bairro.`, viewSwitch(), "noticias") + UI.chips("cat", ["Todas", ...names], active, "noticias") +
+      (list.length ? `<div id="news-list" class="view-${newsView()}">${UI.feed(list.slice(0, state.limit), getAds())}</div>` + moreButton(list.length) : UI.empty(`Nada publicado em ${esc(active)}`, "Escolha outra editoria para continuar lendo.")) };
   },
   noticia(id) {
     const n = DB.get("news", id); if (!n || (n.status === "rascunho" && !isAdmin())) return notFound("noticias");
     const cs = DB.all("comments").filter((c) => c.newsId === id && c.approved).sort(byDate), rel = getNews().filter((x) => x.id !== id).sort((a, b) => (b.category === n.category) - (a.category === n.category) || byDate(a, b)).slice(0, 2);
     return { nav: "noticias", side: n.category, title: n.title, html: `${backLink("noticias", "Notícias")}<article class="card article" data-cat="${catKey(n.category)}">${UI.badge(n.category, "solid", n.category)} ${n.status === "rascunho" ? UI.badge("Rascunho", "draft") : ""}
-      <h1>${esc(n.title)}</h1><p class="lead">${esc(n.description)}</p><div class="bar"><div class="meta"><span>Por ${esc(n.author)}</span>${n.fromReader ? UI.badge("Enviado por leitor") : ""}<span>${icon("clock", 15)}${fullDate(n.createdAt)}</span></div>
+      <h1>${esc(n.title)}</h1><p class="lead">${esc(n.description)}</p><div class="bar"><div class="meta"><span>Por ${esc(n.author)}</span>${n.fromReader ? UI.badge("Enviado por leitor") : ""}<span>${icon("clock", 15)}${fullDate(n.createdAt)}</span><span>${icon("news", 15)}${readTime(n.body)}</span></div>
       <div class="actions">${isAdmin() ? `<a class="btn sec sm" href="#painel-news-${esc(id)}">${icon("edit", 16)}Editar</a>` : ""}<button class="btn sec sm" data-act="share" data-id="${esc(id)}">${icon("share", 16)}Compartilhar</button></div></div>
       ${UI.cover(n)}<div class="text">${paragraphs(n.body)}</div></article>
       <section class="card comments"><h2>${plural(cs.length, "comentário", "comentários")}</h2>
@@ -61,9 +86,9 @@ const Pages = {
       ${UI.facts([["Telefone", a.phone], ["Endereço", a.address]])}<p style="font-size:var(--fs-sm)">Conteúdo pago, produzido pelo anunciante. Não representa a opinião do ${SITE.name}.</p></article>` };
   },
   eventos() {
-    const f = state.filters.ev || "Todos", list = getEvents();
-    return { nav: "eventos", html: UI.pageHead("Eventos", `Agenda de ${SITE.city} para os próximos dias.`, "", "eventos") + UI.promo("evento", "wide") + UI.chips("ev", ["Todos", ...new Set(list.map((e) => e.category))], f, "eventos") +
-      (list.filter((e) => f === "Todos" || e.category === f).map(UI.eventCard).join("") || UI.empty("Nenhum evento previsto", "Assim que a agenda for atualizada, os eventos aparecem aqui.")) };
+    const list = getEvents(), f = state.filters.ev || "Todos", day = list.some((e) => e.date === state.filters.evd) ? state.filters.evd : "", hit = list.filter((e) => (f === "Todos" || e.category === f) && (!day || e.date === day));
+    return { nav: "eventos", html: UI.pageHead("Eventos", `Agenda de ${SITE.city} para os próximos dias.`, "", "eventos") + (list.length ? dayStrip(list, day) : "") + (list.length ? UI.chips("ev", ["Todos", ...new Set(list.map((e) => e.category))], f, "eventos") : "") +
+      (hit.map(UI.eventCard).join("") || (list.length ? UI.empty("Nada com esses filtros", "Escolha outro dia ou outro tipo de evento.", `<button class="btn sec" data-act="ev-clear">Ver todos os eventos</button>`) : UI.empty("Nenhum evento previsto", "Assim que a agenda for atualizada, os eventos aparecem aqui."))) + UI.promo("evento", "wide") };
   },
   evento(id) {
     const e = DB.get("events", id); if (!e || (e.status === "rascunho" && !isAdmin())) return notFound("eventos");
@@ -75,9 +100,11 @@ const Pages = {
       `<div class="section-head"><h2>Histórias da comunidade</h2></div>` + (list.length ? UI.feed(list, getAds()) : UI.empty("Nenhuma história publicada", "As notícias da editoria Comunidade aparecem aqui.")) };
   },
   classificados() {
-    const f = state.filters.cl || "Todos", list = live("classifieds").sort(byDate);
-    return { nav: "classificados", html: UI.pageHead("Classificados", "Compra e venda entre moradores da cidade.", "", "classificados") + UI.promo("classificado", "wide") + UI.chips("cl", ["Todos", ...new Set(list.map((c) => c.type))], f, "classificados") +
-      (list.length ? `<div class="grid">${list.filter((c) => f === "Todos" || c.type === f).map(UI.classifiedCard).join("")}</div>` : UI.empty("Nenhum anúncio no momento", "Novos classificados aparecem aqui.")) };
+    const f = state.filters.cl || "Todos", cheap = state.filters.sort === "preco", fav = Fav.all(), all = live("classifieds").sort(byDate);
+    const list = all.filter((c) => f === "Todos" || (f === "Salvos" ? fav.includes(c.id) : c.type === f)); if (cheap) list.sort((a, b) => priceOf(a.price) - priceOf(b.price));
+    const sort = `<div class="seg" role="group" aria-label="Ordenar">${[["", "Mais recentes"], ["preco", "Menor preço"]].map(([v, t]) => `<button data-act="filter" data-key="sort" data-value="${v}" aria-pressed="${cheap === !!v}">${t}</button>`).join("")}</div>`;
+    return { nav: "classificados", html: UI.pageHead("Classificados", "Compra e venda entre moradores da cidade.", "", "classificados") + (all.length ? `<div class="tools-row">${UI.chips("cl", ["Todos", "Salvos", ...new Set(all.map((c) => c.type))], f, "classificados")}${sort}</div>` : "") +
+      (list.length ? `<div class="grid">${list.map(UI.classifiedCard).join("")}</div>` : f === "Salvos" ? UI.empty("Você ainda não salvou nada", "Toque no coração de um anúncio para guardar aqui, neste aparelho.") : UI.empty("Nenhum anúncio no momento", "Novos classificados aparecem aqui.")) + UI.promo("classificado", "wide") };
   },
   classificado(id) {
     const c = DB.get("classifieds", id); if (!c || (c.status === "rascunho" && !isAdmin())) return notFound("classificados");
@@ -85,8 +112,8 @@ const Pages = {
   },
   empregos() {
     const f = state.filters.jb || "Todas", list = live("jobs").sort(byDate);
-    return { nav: "empregos", html: UI.pageHead("Empregos", `${plural(list.length, "vaga aberta", "vagas abertas")} em ${SITE.city}.`, "", "empregos") + UI.promo("vaga", "wide") + UI.chips("jb", ["Todas", ...new Set(list.map((j) => j.type))], f, "empregos") +
-      (list.filter((j) => f === "Todas" || j.type === f).map(UI.jobCard).join("") || UI.empty("Nenhuma vaga aberta", "Novas vagas aparecem aqui.")) };
+    return { nav: "empregos", html: UI.pageHead("Empregos", `${plural(list.length, "vaga aberta", "vagas abertas")} em ${SITE.city}. Toque numa vaga para ver os detalhes.`, "", "empregos") + (list.length ? UI.chips("jb", ["Todas", ...new Set(list.map((j) => j.type))], f, "empregos") : "") +
+      (list.filter((j) => f === "Todas" || j.type === f).map((j, i) => UI.jobCard(j, i === 0)).join("") || UI.empty("Nenhuma vaga aberta", "Novas vagas aparecem aqui.")) + UI.promo("vaga", "wide") };
   },
   busca() {
     const q = norm(state.q).trim(), words = q.split(/\s+/).filter(Boolean), hit = (...f) => words.length && words.every((w) => norm(f.join(" ")).includes(w));
@@ -124,7 +151,7 @@ const Shell = {
   /* Faixa fina do computador: data, manchete mais lida e redes. */
   topbar() {
     const hot = [...getNews()].sort((a, b) => (b.views || 0) - (a.views || 0))[0], d = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-    return `<div class="wrap"><span class="tb-date">${icon("calendar", 14)}${d}</span>${hot ? `<a class="tb-hot" href="#noticia-${esc(hot.id)}"><em>Em alta</em>${esc(hot.title)}</a>` : "<span></span>"}
+    return `<div class="wrap"><span class="tb-date">${icon("calendar", 14)}${d[0].toUpperCase() + d.slice(1)}</span>${hot ? `<a class="tb-hot" href="#noticia-${esc(hot.id)}"><em>Em alta</em>${esc(hot.title)}</a>` : "<span></span>"}
       <span class="tb-social">${instaUrl() ? `<a href="${instaUrl()}" target="_blank" rel="noopener noreferrer" aria-label="Instagram">${brandIcon("instagram", 16)}</a>` : ""}<a href="https://wa.me/${SITE.whatsapp}" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp da redação">${brandIcon("whatsapp", 16)}</a></span></div>`;
   },
   header(nav) {
@@ -147,7 +174,7 @@ const Shell = {
   /* Barra de abas do celular. "Menu" abre a gaveta com o resto. */
   tabbar(active) {
     const c = state.user && !state.user.admin ? Mine.counts() : { req: 0, pub: 0 }, n = c.req + c.pub;
-    const tabs = [["inicio", "Início", "home"], ["noticias", "Notícias", "news"], ["empregos", "Empregos", "briefcase"], ["publicar", "Publicar", "send"], ["utilidade", "Utilidade", "shield"]];
+    const tabs = [["inicio", "Início", "home"], ["empregos", "Empregos", "briefcase"], ["publicar", "Publicar", "send"], ["utilidade", "Utilidade", "shield"]];
     return `${tabs.map(([h, t, i]) => `<a href="#${h}" ${active === h ? 'aria-current="page"' : ""}>${icon(i, 22)}<span>${t}</span></a>`).join("")}<button data-act="drawer" aria-label="Menu${n ? `, ${n} novidades` : ""}">${icon("menu", 22)}<span>Menu</span>${n ? `<i class="dot">${n}</i>` : ""}</button>`;
   },
   left: (side) => `<aside class="side" aria-label="Editorias"><nav class="card side-nav"><h2>Editorias</h2>${CATEGORIES.map((c) => sideLink([`noticias-${catSlug(c.name)}`, c.name, c.icon, catKey(c.name)], c.name === side)).join("")}</nav>

@@ -39,10 +39,11 @@ const Home = {
 
   /* ---------- Celular ---------- */
   mobile(hero, rest) {
-    const highlights = rest.slice(0, 6), list = rest.slice(0, state.limit), ads = getAds();
-    const tiles = [["utilidade", "Utilidade pública", "shield"], ["classificados", "Classificados", "tag"], ["publicar", "Publicar", "send", "Grátis"]];
+    const slides = [hero, ...rest.slice(0, 3)], highlights = rest.length > 4 ? rest.slice(3, 9) : rest.slice(0, 6), list = rest.slice(0, state.limit), ads = getAds();
+    const tiles = [["noticias", "Notícias", "news"], ["eventos", "Eventos", "calendar"], ["classificados", "Classificados", "tag"]];
     return `<div class="m-search"><button class="m-field" data-act="search-toggle" aria-label="Buscar">${icon("search", 18)}<span>Buscar notícias, eventos...</span></button><a class="m-filter" href="#noticias" aria-label="Ver por editoria">${icon("grid", 20)}</a></div>
-      <a class="m-banner" href="#noticia-${esc(hero.id)}" style="--bg:url('${esc(hero.image)}')"><img src="${esc(hero.image)}" alt=""><span class="m-banner-body">${UI.badge("Destaque", "solid", hero.category)}<b>${esc(hero.title)}</b><span class="btn light sm">Ler agora</span></span></a>
+      <div class="m-top"><div class="m-slides" tabindex="0" aria-label="Destaques, deslize para o lado">${slides.map((n, i) => `<a class="m-banner" href="#noticia-${esc(n.id)}" style="--bg:url('${esc(n.image)}')"><img src="${esc(n.image)}" alt=""><span class="m-banner-body">${UI.badge(i ? n.category : "Destaque", "solid", n.category)}<b>${esc(n.title)}</b><span class="btn light sm">Ler agora</span></span></a>`).join("")}</div>
+      <div class="m-dots">${slides.length > 1 ? slides.map((n, i) => `<button data-act="slide" data-i="${i}" ${i ? "" : 'aria-current="true"'} aria-label="Destaque ${i + 1}"></button>`).join("") : ""}</div></div>
       <div class="m-tiles">${tiles.map(([h, t, i, tag]) => `<a class="m-tile" href="#${h}" data-cat="${h}">${tag ? `<em>${tag}</em>` : ""}${UI.catIcon(h, 20, "", i)}<span>${t}</span></a>`).join("")}</div>
       ${highlights.length ? `${secTitle("Destaques", "noticias")}<div class="m-carousel">${highlights.map((n) => `<article class="card m-card" data-cat="${catKey(n.category)}">${UI.media(n.image, "m-card-img")}<div>${UI.badge(n.category, "", n.category)}<h3><a href="#noticia-${esc(n.id)}">${esc(n.title)}</a></h3><small>${icon("clock", 13)}${timeAgo(n.createdAt)}</small></div></article>`).join("")}</div>` : ""}
       ${secTitle("Últimas notícias", "noticias")}${UI.chips("cat", ["Todas", ...CATEGORIES.map((c) => c.name)], "Todas", "noticias")}

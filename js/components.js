@@ -21,6 +21,12 @@ const PROMOS = {
   evento: ["Divulgue seu evento", "Envie os dados e ele entra na agenda da cidade depois da revisão.", "Divulgar evento", "#publicar-evento"],
 };
 
+/* Classificados salvos: ficam só no navegador da pessoa. */
+const Fav = {
+  all() { try { const l = JSON.parse(localStorage.getItem("mc-fav") || "[]"); return Array.isArray(l) ? l : []; } catch (e) { return []; } },
+  has: (id) => Fav.all().includes(id),
+  toggle(id) { const l = Fav.all(), on = !l.includes(id); try { localStorage.setItem("mc-fav", JSON.stringify(on ? [id, ...l].slice(0, 200) : l.filter((x) => x !== id))); } catch (e) { /* sem armazenamento */ } return on; },
+};
 const UI = {
   /* Card azul. Tudo é enviado dentro do site; um link externo (WhatsApp) também funciona. */
   promo: (kind, cls = "") => { const [t, d, b, url] = PROMOS[kind], wa = !url.startsWith("#"); return `<section class="promo ${cls}"><div><h2>${t}</h2><p>${d}</p></div><a class="btn sec sm" href="${esc(url)}" ${wa ? `target="_blank" rel="noopener noreferrer"` : ""}>${wa ? brandIcon("whatsapp", 16) : ""}${b}</a></section>`; },
@@ -35,7 +41,7 @@ const UI = {
   logo: (ad, cls = "") => `<span class="logo ${cls}" style="background:${/^#[0-9a-f]{6}$/i.test(ad.color) ? ad.color : "#14213D"}" aria-hidden="true">${esc(initials(ad.business))}</span>`,
   date: (s) => { const d = localDate(s); return `<span class="date" data-cat="eventos"><strong>${d.getDate()}</strong>${d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}</span>`; },
   empty: (title, text, action = "") => `<div class="card empty"><h2>${title}</h2><p>${text}</p>${action}</div>`,
-  pageHead: (title, text, action = "", cat = "") => `<header class="page-head"${cat ? ` data-cat="${catKey(cat)}"` : ""}><div class="${cat ? "with-icon" : ""}">${cat ? UI.catIcon(cat, 22, "lg") : ""}<div><h1>${title}</h1>${text ? `<p>${text}</p>` : ""}</div></div>${action}</header>`,
+  pageHead: (title, text, action = "", cat = "") => `<header class="page-head"${cat ? ` data-cat="${catKey(cat)}"` : ""}><div class="${cat ? "with-icon" : ""}">${cat ? UI.catIcon(cat, 22, "lg") : ""}<div><h1>${title}</h1>${text ? `<p>${text}</p>` : ""}</div></div>${action}${cat ? `<span class="ph-art" aria-hidden="true">${icon(CATEGORY_THEME[catKey(cat)].icon, 150)}</span>` : ""}</header>`,
   chips: (key, items, active, cat = "") => `<div class="chips" role="group"${cat ? ` data-cat="${catKey(cat)}"` : ""} aria-label="Filtros">${items.map((c) => `<button class="chip" data-act="filter" data-key="${key}" data-value="${esc(c)}" aria-pressed="${c === active}">${esc(c)}</button>`).join("")}</div>`,
 
   hero: (n) => `<section class="hero" style="--bg:url('${esc(n.image)}')"><img src="${esc(n.image)}" data-full="${esc(n.id)}" alt="">
@@ -52,13 +58,17 @@ const UI = {
     <h3><a href="#anuncio-${esc(a.id)}">${esc(a.headline)}</a></h3><p class="desc">${esc(a.description)}</p>
     <a class="btn sm" href="#anuncio-${esc(a.id)}">${esc(a.cta || "Saiba mais")}</a></div>${UI.media(a.image, "news-img")}</article>`,
 
-  eventCard: (e) => `<article class="card event" data-cat="eventos">${UI.date(e.date)}<div>${UI.badge(e.category, "", "eventos")}<h3><a href="#evento-${esc(e.id)}">${esc(e.title)}</a></h3><p>${esc(e.description)}</p>
+  eventCard: (e) => `<article class="card event" data-cat="eventos"${e.id ? ` data-vt="${esc(e.id)}"` : ""}>${UI.date(e.date)}<div>${UI.badge(e.category, "", "eventos")} ${UI.when(e.date)}<h3><a href="#evento-${esc(e.id)}">${esc(e.title)}</a></h3><p>${esc(e.description)}</p>
     <div class="meta"><span>${icon("clock", 15)}${esc(e.time)}</span><span>${icon("pin", 15)}${esc(e.place)}</span><span>${icon("ticket", 15)}${esc(e.price)}</span></div></div>${UI.media(e.image, "news-img")}</article>`,
+  /* "Hoje", "Amanhã", "Em 5 dias". */
+  when: (s) => { const t = new Date(); t.setHours(0, 0, 0, 0); const d = Math.round((localDate(s) - t) / 864e5); return d < 0 || isNaN(d) ? "" : `<span class="when${d < 2 ? " soon" : ""}">${d === 0 ? "Hoje" : d === 1 ? "Amanhã" : `Em ${d} dias`}</span>`; },
   eventMini: (e) => `<a class="mini" href="#evento-${esc(e.id)}">${UI.date(e.date)}<span><b>${esc(e.title)}</b>${esc(e.time)} · ${esc(e.place)}</span></a>`,
-  classifiedCard: (c) => `<article class="card tile" data-cat="classificados">${UI.media(c.image, "tile-img")}<div>${UI.badge(c.type, "", "classificados")}<h3><a href="#classificado-${esc(c.id)}">${esc(c.title)}</a></h3><span class="price">${esc(c.price)}</span>
+  classifiedCard: (c) => `<article class="card tile" data-cat="classificados"${c.id ? ` data-vt="${esc(c.id)}"` : ""}>${UI.media(c.image, "tile-img")}${c.id ? `<button class="fav" data-act="fav" data-id="${esc(c.id)}" aria-pressed="${Fav.has(c.id)}" aria-label="Salvar ${esc(c.title)}">${icon("heart", 19)}</button>` : ""}<div>${UI.badge(c.type, "", "classificados")}<h3><a href="#classificado-${esc(c.id)}">${esc(c.title)}</a></h3><span class="price">${esc(c.price)}</span>
     <div class="meta"><span>${icon("pin", 14)}${esc(c.neighborhood)}</span><span>${icon("clock", 14)}${timeAgo(c.createdAt)}</span></div></div></article>`,
-  jobCard: (j) => `<article class="card job" data-cat="empregos"><div><h3>${esc(j.title)}</h3><div class="meta"><span>${icon("city", 15)}${esc(j.company)}</span><span>${icon("pin", 15)}${esc(j.neighborhood)}</span><span>${icon("money", 15)}${esc(j.salary)}</span></div></div>
-    ${UI.badge(j.type, "", "empregos")}<p>${esc(j.description)}</p><p>Currículos para <b style="color:var(--text)">${esc(j.contact)}</b></p></article>`,
+  /* A vaga abre e fecha ao toque. Sem o segundo parâmetro (prévia, busca), já vem aberta. */
+  jobCard: (j, open) => { const mail = /^\S+@\S+\.\S+$/.test(String(j.contact).trim()), num = String(j.contact || "").replace(/\D/g, ""), on = open !== false;
+    return `<article class="card job" data-cat="empregos"${j.id ? ` data-vt="${esc(j.id)}"` : ""}><button type="button" class="job-head" data-act="job" aria-expanded="${on}"><span><span class="job-t">${esc(j.title)}</span><span class="meta"><span>${icon("city", 15)}${esc(j.company)}</span><span>${icon("pin", 15)}${esc(j.neighborhood)}</span><span>${icon("money", 15)}${esc(j.salary)}</span></span></span>${UI.badge(j.type, "", "empregos")}<i class="job-arrow">${icon("down", 20)}</i></button>
+    <div class="job-more"><div><p>${esc(j.description)}</p><p>Currículos para <b>${esc(j.contact)}</b></p><div class="actions">${mail ? `<a class="btn sm" href="mailto:${esc(String(j.contact).trim())}?subject=${encodeURIComponent(`Vaga: ${j.title || ""}`)}">${icon("mail", 16)}Enviar currículo</a>` : num.length >= 10 && num.length <= 13 ? `<a class="btn sm" href="tel:+${num.length > 11 ? num : `55${num}`}">${icon("phone", 16)}Ligar</a>` : ""}<button type="button" class="btn sec sm" data-act="copy" data-text="${esc(j.contact)}">${icon("copy", 16)}Copiar contato</button></div></div></div></article>`; },
 
   /* Intercala um patrocinado a cada três notícias. */
   feed: (news, ads) => { let k = 0; const at = Math.min(2, news.length - 1); return `<div class="feed">${news.map((n, i) => UI.newsCard(n) + (i % 3 === 1 && ads[k] ? UI.adCard(ads[k++]) : "") + (i === at ? UI.promo("anuncio", "wide only-small") : "")).join("")}</div>`; },

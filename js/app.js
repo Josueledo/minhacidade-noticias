@@ -7,14 +7,14 @@ const state = { user: null, q: "", limit: 9, filters: {}, draft: null, seen: +st
 const $ = (id) => document.getElementById(id);
 let current = "", lastNav = "";
 /* Ordem das abas do celular: define a direção da animação ao trocar de aba. */
-const TABS = ["inicio", "noticias", "empregos", "publicar", "utilidade"];
+const TABS = ["inicio", "empregos", "publicar", "utilidade"];
 
 function go(hash) { if (location.hash.slice(1) === hash) render(); else location.hash = hash; }
 function toast(text) { $("toast").innerHTML = icon("check", 18) + esc(text); $("toast").hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { $("toast").hidden = true; }, 3000); }
 function closeMenus() { document.querySelectorAll(".menu").forEach((m) => { m.hidden = true; }); document.querySelectorAll("[data-menu]").forEach((b) => b.setAttribute("aria-expanded", "false")); }
 let drawerTimer;
 /* O menu mobile desliza ao abrir e fechar; só some de vez (hidden) depois da animação. */
-function closeDrawer() { const d = $("drawer"); if (d.hidden) return; d.classList.remove("open"); document.body.style.overflow = ""; clearTimeout(drawerTimer); drawerTimer = setTimeout(() => { d.hidden = true; }, 330); }
+function closeDrawer() { const d = $("drawer"); if (d.hidden || closeDrawer.hold) return; d.classList.remove("open"); document.body.style.overflow = ""; clearTimeout(drawerTimer); drawerTimer = setTimeout(() => { d.hidden = true; }, 330); }
 function confirmBox(title, text, action) {
   const d = $("dialog"); d.innerHTML = `<form method="dialog"><h2>${title}</h2><p>${text}</p><div class="actions"><button class="btn sec" value="no">Cancelar</button><button class="btn danger" value="yes">${action}</button></div></form>`;
   d.returnValue = "no"; d.showModal(); return new Promise((ok) => { d.onclose = () => ok(d.returnValue === "yes"); });
@@ -59,12 +59,11 @@ function afterDraw(hash) {
   if (n && n.status !== "rascunho" && !isAdmin() && !viewed.has(id)) { viewed.add(id); DB.view(id); DB.hit(["reads", catSlug(n.category)]); }
 }
 
-/* Troca de página: o conteúdo desliza (celular) ou sobe suave (computador); a barra de abas faz o ícone saltar. */
+/* Troca de página: o conteúdo desliza (celular) ou sobe suave (computador); a gota da barra fica em motion.js. */
 function pageIn(nav) {
-  const a = TABS.indexOf(lastNav), b = TABS.indexOf(nav), l = $("layout"), t = $("tabbar");
+  const a = TABS.indexOf(lastNav), b = TABS.indexOf(nav), l = $("layout");
   l.dataset.go = a >= 0 && b >= 0 && a !== b ? (b > a ? "next" : "prev") : "up"; lastNav = nav || "";
   l.classList.remove("page-in"); void l.offsetWidth; l.classList.add("page-in");
-  t.classList.add("tb-go"); clearTimeout(pageIn.t); pageIn.t = setTimeout(() => t.classList.remove("tb-go"), 600);
 }
 function draw(keepScroll) {
   const hash = location.hash.slice(1) || "inicio", changed = hash !== current;
@@ -73,18 +72,21 @@ function draw(keepScroll) {
   current = hash;
   if (["entrar", "cadastro"].includes(hash) && state.user) return go(isAdmin() ? "painel" : "conta");
   const p = resolve(hash), layout = p.layout || "";
-  $("topbar").innerHTML = Shell.topbar(); $("header").innerHTML = Shell.header(p.nav); $("nav").innerHTML = Shell.nav(p.nav); $("footer").innerHTML = Shell.footer(); $("tabbar").innerHTML = Shell.tabbar(p.nav);
+  $("topbar").innerHTML = Shell.topbar(); $("header").innerHTML = Shell.header(p.nav); $("nav").innerHTML = Shell.nav(p.nav); $("footer").innerHTML = Shell.footer(); const tabs = Shell.tabbar(p.nav); if ($("tabs").dataset.html !== tabs) { $("tabs").innerHTML = tabs; $("tabs").dataset.html = tabs; }
   $("layout").className = `wrap layout ${layout}`;
   $("layout").innerHTML = (layout.startsWith("single") ? "" : p.left || Shell.left(p.side)) + `<main class="main" id="main" tabindex="-1" style="outline:0">${p.html}</main>` + (layout ? "" : Shell.right());
   $("drawer").dataset.nav = p.nav || "";
-  const tb = $("tabbar"), ti = TABS.indexOf(p.nav); if (ti >= 0) tb.style.setProperty("--i", ti); tb.style.setProperty("--on", ti >= 0 ? 1 : 0);
+  Drop.nav(p.nav); Pill.nav();
   if (changed) pageIn(p.nav);
   Theme.sync();
   document.title = p.title ? `${p.title} | ${SITE.name}` : SITE.name;
   closeDrawer();
   if (changed && keepScroll !== true) scrollTo(0, 0);
   document.querySelectorAll(".side").forEach((s) => sideWatch.observe(s));
-  afterDraw(hash);
+  $("readbar").dataset.on = hash.startsWith("noticia-") ? "1" : "";
+  document.querySelectorAll(".days [aria-pressed=true], .chips [aria-pressed=true]").forEach((b) => { const s = b.parentElement; s.scrollLeft = b.offsetLeft - s.offsetLeft - (s.clientWidth - b.offsetWidth) / 2; });
+  if (changed && keepScroll !== true) Scroll.reveal();
+  fillBar(); Scroll.frame(); afterDraw(hash);
 }
 /* Colunas laterais mais altas que a tela param no fim, não no topo. */
 const sideWatch = new ResizeObserver((es) => es.forEach(({ target: s }) => s.style.setProperty("--side-top", `${Math.min(110, innerHeight - s.offsetHeight - 24)}px`)));
@@ -95,14 +97,22 @@ const actions = {
   drawer() {
     const d = $("drawer"); clearTimeout(drawerTimer); d.innerHTML = Shell.drawer(d.dataset.nav);
     [...d.querySelector("nav").children].forEach((el, i) => el.style.setProperty("--i", Math.min(i, 12)));
-    Theme.sync(); d.hidden = false; void d.offsetWidth; d.classList.add("open"); document.body.style.overflow = "hidden"; d.querySelector("[data-act=drawer-close]").focus({ preventScroll: true });
+    Theme.sync(); d.hidden = false; Pill.drawer(); void d.offsetWidth; d.classList.add("open"); document.body.style.overflow = "hidden"; d.querySelector("[data-act=drawer-close]").focus({ preventScroll: true });
   },
   "drawer-close": closeDrawer,
   theme() { Theme.toggle(); },
   "search-toggle"(b) { const on = $("search").classList.toggle("open"); b.setAttribute("aria-expanded", on); if (on) $("q").focus({ preventScroll: true }); },
   async more(b) { state.limit += 8; if (DB.hasMore()) { b.disabled = true; try { await DB.loadMore(); } catch (e) { toast("Não foi possível carregar mais"); } } render(true); },
   retry() { render(); },
-  filter(b) { const { key, value } = b.dataset; if (key === "cat") return go(value === "Todas" ? "noticias" : `noticias-${catSlug(value)}`); state.filters[key] = value; render(true); },
+  top() { scrollTo({ top: 0, behavior: still() ? "auto" : "smooth" }); },
+  slide(b) { const s = document.querySelector(".m-slides"); s.scrollTo({ left: s.clientWidth * b.dataset.i, behavior: still() ? "auto" : "smooth" }); },
+  view(b) { store.set("mc-view", b.dataset.value); b.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b)); const l = $("news-list"); if (l) morph(() => { l.className = `view-${b.dataset.value}`; }); },
+  util(b) { b.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b)); morph(utilFilter); },
+  "ev-clear"() { state.filters.ev = "Todos"; state.filters.evd = ""; morph(() => render(true)); },
+  fav(b) { const on = Fav.toggle(b.dataset.id); b.setAttribute("aria-pressed", on); toast(on ? "Salvo neste aparelho" : "Removido dos salvos"); if (state.filters.cl === "Salvos" && current === "classificados") morph(() => render(true)); },
+  job(b) { b.setAttribute("aria-expanded", b.getAttribute("aria-expanded") !== "true"); },
+  async copy(b) { toast(await navigator.clipboard.writeText(b.dataset.text).then(() => true, () => false) ? "Contato copiado" : "Não foi possível copiar"); },
+  filter(b) { const { key, value } = b.dataset; if (key === "cat") return go(value === "Todas" ? "noticias" : `noticias-${catSlug(value)}`); state.filters[key] = key === "evd" && state.filters.evd === value ? "" : value; morph(() => render(true)); },
   share(b) { shareBox(DB.get("news", b.dataset.id)); },
   async logout() { await DB.logout().catch(() => {}); DB.forgetPrivate(); state.user = null; state.draft = null; toast("Você saiu da conta"); go("inicio"); },
   async "reset-pass"() {
@@ -135,7 +145,7 @@ const actions = {
   async "del-comment"(b) { if (!await confirmBox("Excluir comentário?", "Não dá para desfazer.", "Excluir")) return; try { await DB.delComment(b.dataset.id); toast("Comentário excluído"); } catch (e) { toast("Não foi possível excluir"); } render(true); },
   pick(b) { setImage(b.dataset.src, ""); },
 };
-function setImage(src, photo) {
+function setImage(src, photo) { queueMicrotask(fillBar);
   state.draft.v.image = src; state.draft.v.photo = photo; $("img-prev").src = src;
   document.querySelectorAll(".gallery button").forEach((g) => g.setAttribute("aria-pressed", g.dataset.src === src)); $("preview").innerHTML = Admin.preview();
 }
@@ -146,7 +156,10 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]"); if (!e.target.closest(".pop") || e.target.closest(".menu a, .menu button:not(.theme-item)")) closeMenus();
   if (e.target === $("drawer")) return closeDrawer();
   if (b) { e.preventDefault(); actions[b.dataset.act](b); return; }
-  const a = e.target.closest('a[href^="#"]'); if (a) { closeDrawer(); if (a.hash === location.hash) scrollTo(0, 0); }
+  const a = e.target.closest('a[href^="#"]'); if (a) {
+    const t = a.closest("#tabs"); if (t) Drop.to([...t.children].indexOf(a));
+    /* Na gaveta, a pílula escorrega até o item tocado antes de fechar. */
+    if (a.matches("#drawer .side-link") && !still() && Pill.pick(a)) { closeDrawer.hold = true; setTimeout(() => { closeDrawer.hold = false; closeDrawer(); }, 340); } else closeDrawer(); if (a.hash === location.hash) scrollTo(0, 0); }
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeMenus(); closeDrawer(); } });
 document.addEventListener("submit", async (e) => {
@@ -196,3 +209,6 @@ setInterval(() => { if (isAdmin() && idle()) actions.logout(); }, 3e4);
   /* Conta uma visita por sessão. Administradores não contam. */
   try { if (DB.ready() && !isAdmin() && !sessionStorage.getItem("cc-visit")) { sessionStorage.setItem("cc-visit", "1"); DB.hit(["visits", matchMedia("(max-width: 767px)").matches ? "mobile" : "desktop"]); } } catch (e) { /* sem armazenamento */ }
 })();
+$("totop").innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/><circle class="p" cx="24" cy="24" r="21" pathLength="1"/></svg>${icon("up", 20)}`;
+document.addEventListener("input", (e) => { if (e.target.id === "util-q") utilFilter(); if (e.target.closest("#editor")) fillBar(); });
+document.addEventListener("change", (e) => { if (e.target.closest("#editor")) fillBar(); });
