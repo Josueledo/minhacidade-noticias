@@ -1,33 +1,28 @@
 /* Design system: valores do JSON de referência. Altere a identidade visual só aqui. */
 @font-face { font-family: Inter; src: url(../fonts/inter.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
-@font-face { font-family: Fraunces; src: url(../fonts/fraunces.woff2) format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
-@font-face { font-family: Fraunces; src: url(../fonts/fraunces-italic.woff2) format("woff2"); font-weight: 100 900; font-style: italic; font-display: swap; }
 :root {
   color-scheme: light;
-  /* "Papel e tinta": fundo de jornal, tinta escura, azul-cobalto da marca e um coral só para destaques. */
-  --primary: #2346D6; --primary-dark: #1B37AA; --primary-light: #E7ECFC; --secondary: #121A33; --accent: #E8492A;
-  --bg: #F4F1EA; --surface: #FFFFFF; --surface-2: #F1EEE6; --border: #E5E0D4;
-  --text: #14161C; --text-2: #5B6070; --text-muted: #6E7381;
-  --success: #12875A; --warning: #D98A08; --danger: #D3313F; --sponsored: #5B6070; --sponsored-bg: #ECE8DF;
-  --civic: #121A33; --civic-accent: #FF8A7A; --footer-bg: #0B0E18;
+  --primary: #0862C9; --primary-dark: #064A9B; --primary-light: #E7F0FC; --secondary: #14213D;
+  --bg: #F5F7FC; --surface: #FFFFFF; --surface-2: #F0F3F9; --border: #E1E7F0;
+  --text: #17233D; --text-2: #64748B; --text-muted: #94A3B8;
+  --success: #16A36A; --warning: #F59E0B; --danger: #DC3545; --sponsored: #64748B; --sponsored-bg: #E9EEF5;
+  --civic: #0F2C6E; --civic-accent: #FF8A96; --footer-bg: #0A1020;
   --cat: var(--primary); --cat-light: var(--primary-light); --cat-dark: var(--primary-dark); /* padrão; as categorias vêm de js/categories.js */
-  --font: Inter, Arial, sans-serif; --font-display: Fraunces, Georgia, "Times New Roman", serif;
-  --fs-xs: 12px; --fs-sm: 14px; --fs-base: 16px; --fs-lg: 18px; --fs-xl: 22px; --fs-2xl: 28px; --fs-3xl: 38px;
+  --font: Inter, Arial, sans-serif;
+  --fs-xs: 12px; --fs-sm: 14px; --fs-base: 16px; --fs-lg: 18px; --fs-xl: 22px; --fs-2xl: 28px; --fs-3xl: 36px;
   --xs: 4px; --sm: 8px; --md: 12px; --lg: 16px; --xl: 24px; --xxl: 32px; --xxxl: 48px;
-  --r-sm: 8px; --r-btn: 12px; --r-md: 14px; --r-lg: 20px; --r-xl: 26px; --r-pill: 999px;
-  --sh-card: 0 1px 2px rgba(20, 22, 28, .04), 0 4px 14px rgba(20, 22, 28, .04); --sh-header: 0 1px 0 rgba(20, 22, 28, .06); --sh-hover: 0 2px 4px rgba(20, 22, 28, .05), 0 14px 32px rgba(20, 22, 28, .12);
-  --glass: color-mix(in srgb, var(--surface) 80%, transparent); --ease-spring: cubic-bezier(.34, 1.4, .5, 1); --ease-out: cubic-bezier(.2, .8, .25, 1);
-  --max: 1440px; --header-h: 86px; --nav-h: 56px; --pad: 24px; --gap: 24px;
+  --r-sm: 6px; --r-btn: 8px; --r-md: 10px; --r-lg: 14px; --r-xl: 18px; --r-pill: 999px;
+  --sh-card: 0 2px 8px rgba(20, 40, 80, .04); --sh-header: 0 2px 8px rgba(20, 40, 80, .03); --sh-hover: 0 5px 18px rgba(20, 40, 80, .09);
+  --max: 1440px; --header-h: 86px; --nav-h: 52px; --pad: 24px; --gap: 24px;
 }
 
 /* Tema escuro: só troca os valores; o resto do CSS usa as mesmas variáveis. */
 [data-theme="dark"] {
   color-scheme: dark;
-  --primary: #7C95FF; --primary-dark: #A9B8FF; --primary-light: #1C2550; --secondary: #1A2140; --accent: #FF7A5C;
-  --bg: #0C0F17; --surface: #151A26; --surface-2: #1C2231; --border: #283044;
-  --text: #ECEFF5; --text-2: #A1A9BA; --text-muted: #7D869A;
-  --success: #3CCB8E; --warning: #F5B341; --danger: #F2606C; --sponsored: #A1A9BA; --sponsored-bg: #1F2636;
-  --civic: #1A2140; --civic-accent: #FF9A88; --footer-bg: #07090F;
-  --sh-card: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 18px rgba(0, 0, 0, .25); --sh-header: 0 1px 0 rgba(255, 255, 255, .05); --sh-hover: 0 14px 32px rgba(0, 0, 0, .5);
-  --glass: color-mix(in srgb, var(--surface) 70%, transparent);
+  --primary: #2F80ED; --primary-dark: #2468CF; --primary-light: #16294A; --secondary: #1F2D4A;
+  --bg: #0B1220; --surface: #131C2E; --surface-2: #1A2740; --border: #25324D;
+  --text: #E9EFF9; --text-2: #A3B1C9; --text-muted: #73829C;
+  --success: #2FBF84; --warning: #F5A623; --danger: #EF5B68; --sponsored: #A3B1C9; --sponsored-bg: #1E2A42;
+  --civic: #14306F; --civic-accent: #FF9AA5; --footer-bg: #070B14;
+  --sh-card: 0 2px 10px rgba(0, 0, 0, .35); --sh-header: 0 2px 10px rgba(0, 0, 0, .3); --sh-hover: 0 8px 24px rgba(0, 0, 0, .5);
 }

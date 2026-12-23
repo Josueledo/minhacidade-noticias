@@ -147,13 +147,6 @@ const profileItems = () => themeItem + (!state.user ? menuLink(["entrar", "Entra
   : isAdmin() ? menuLink(["painel", "Painel do administrador", "grid"]) + menuLink(["painel-news-novo", "Nova notícia", "plus"]) + menuLink(["conta", "Minha conta", "user"]) + logoutItem
   : (() => { const c = Mine.counts(), n = (v) => v ? `<span class="count">${v}</span>` : ""; return menuLink(["publicar", "Publicar", "send"]) + menuLink(["conta-solicitacoes", "Solicitações", "inbox"]).replace("</a>", `${n(c.req)}</a>`) + menuLink(["conta-publicacoes", "Minhas publicações", "grid"]).replace("</a>", `${n(c.pub)}</a>`) + menuLink(["conta-dados", "Meus dados", "user"]) + logoutItem; })());
 
-/* Atalhos da ilha do celular. */
-const TABBAR = [["inicio", "Início", "home"], ["empregos", "Empregos", "briefcase"], ["publicar", "Publicar", "send"], ["utilidade", "Utilidade", "shield"]];
-const hello = () => { const h = new Date().getHours(); return h < 5 ? "Boa noite" : h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"; };
-const today = () => { const d = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }); return d[0].toUpperCase() + d.slice(1); };
-/* Balança um elemento poucas vezes (menos de 5 segundos, como pede a acessibilidade). */
-const Wiggle = (el) => { if (still()) return; el.classList.remove("wiggle"); void el.offsetWidth; el.classList.add("wiggle"); clearTimeout(el.wt); el.wt = setTimeout(() => el.classList.remove("wiggle"), 2400); };
-
 const Shell = {
   /* Faixa fina do computador: data, manchete mais lida e redes. */
   topbar() {
@@ -163,7 +156,7 @@ const Shell = {
   },
   header(nav) {
     const last = state.seen, news = getNews().slice(0, 4), u = state.user, mine = Mine.counts(), notes = Mine.notes(), mineN = mine.req + mine.pub, unread = news.filter((n) => n.createdAt > last).length + mine.req;
-    const greet = nav === "inicio" ? `<a class="greet" href="#${u ? "conta" : "entrar"}"><i class="avatar">${u ? (u.admin ? "AD" : esc(initials(u.name))) : icon("user", 20)}</i><span><b>${hello()}${u && !u.admin ? `, ${esc(u.name.split(" ")[0])}` : ""}</b><small>${today()}</small></span></a>` : "";
+    const greet = nav === "inicio" ? `<a class="greet" href="#${u ? "conta" : "entrar"}"><i class="avatar">${u ? (u.admin ? "AD" : esc(initials(u.name))) : icon("user", 20)}</i><span><b>Olá${u && !u.admin ? `, ${esc(u.name.split(" ")[0])}` : u ? ", administrador" : "!"}</b><small>O que você quer saber hoje?</small></span></a>` : "";
     return `<div class="wrap${greet ? " has-greet" : ""}">${greet}<a class="brand" href="#inicio" aria-label="${SITE.name}, início">${BRAND}</a>
     <form class="search" id="search" role="search"><label class="sr" for="q">Buscar</label><input id="q" type="search" placeholder="Buscar notícias, eventos ou assuntos..." value="${esc(state.q)}" autocomplete="off"><button aria-label="Buscar">${icon("search")}</button></form>
     ${u?.admin ? "" : `<a class="cta-pub" href="#publicar"><span>${icon("send", 18)}</span><b>Envie sua notícia<small>Grátis, com revisão da redação</small></b></a>`}
@@ -173,29 +166,24 @@ const Shell = {
     <div class="pop profile"><button class="profile-btn" data-act="menu" data-menu="profile" aria-expanded="false" aria-label="Perfil"><i class="avatar" style="font-style:normal">${u ? (u.admin ? "AD" : esc(initials(u.name))) : icon("user", 20)}</i><span>${u ? (u.admin ? "Admin" : esc(u.name.split(" ")[0] || "Conta")) : "Visitante"}</span>${icon("down", 16)}${mineN ? `<span class="dot sm" aria-label="${mineN} novidades na sua conta">${mineN}</span>` : ""}</button>
     <div class="menu" id="profile" hidden><div class="menu-head"><b>${u ? esc(u.name) : "Visitante"}</b>${u ? esc(u.email) : "Você está lendo sem conta"}</div>${profileItems()}</div></div></div></div>`;
   },
-  nav: (active) => `<div class="wrap"><ul>${NAV.map(([h, t, i, c]) => `<li><a class="nav-item" href="#${h}" data-cat="${c}" ${active === h ? 'aria-current="page"' : ""}>${icon(i, 16)}${t}</a></li>`).join("")}<li class="pop"><button class="nav-item" data-cat="marca" data-act="menu" data-menu="mais" aria-expanded="false" ${active === "mais" ? 'aria-current="page"' : ""}>Mais${icon("down", 16)}</button><div class="menu" id="mais" hidden>${MORE.map(menuLink).join("")}</div></li></ul></div>`,
+  nav: (active) => `<div class="wrap"><button class="icon-btn nav-menu" data-act="drawer" aria-label="Abrir menu">${icon("menu", 22)}</button><ul>${NAV.map(([h, t, i, c]) => `<li><a class="nav-item" href="#${h}" data-cat="${c}" ${active === h ? 'aria-current="page"' : ""}>${icon(i, 16)}${t}</a></li>`).join("")}<li class="pop"><button class="nav-item" data-cat="marca" data-act="menu" data-menu="mais" aria-expanded="false" ${active === "mais" ? 'aria-current="page"' : ""}>Mais${icon("down", 16)}</button><div class="menu" id="mais" hidden>${MORE.map(menuLink).join("")}</div></li></ul></div>`,
   footer: () => `<div class="wrap foot-grid"><div class="foot-brand"><a class="brand" href="#inicio">${BRAND}</a><p>Notícias, serviços e oportunidades de ${SITE.city}, feitos por quem vive a cidade.</p>
       <span class="tb-social">${instaUrl() ? `<a href="${instaUrl()}" target="_blank" rel="noopener noreferrer" aria-label="Instagram">${brandIcon("instagram", 18)}</a>` : ""}<a href="https://wa.me/${SITE.whatsapp}" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp da redação">${brandIcon("whatsapp", 18)}</a></span></div>
     ${[["Explorar", NAV.slice(0, 6)], ["Participe", [["publicar", "Publicar"], ["publicar-classificado", "Anunciar classificado"], ["publicar-vaga", "Divulgar vaga"], ["anuncie", "Anuncie aqui"]]], ["Portal", [["sobre", "Sobre"], ["privacidade", "Privacidade"], ["termos", "Termos de uso"], [state.user ? "conta" : "entrar", state.user ? "Minha conta" : "Entrar"]]]].map(([t, l]) => `<nav aria-label="${t}"><h2>${t}</h2>${l.map(([h, x]) => `<a href="#${h}">${x}</a>`).join("")}</nav>`).join("")}</div>
     <div class="wrap foot-bottom"><span>© ${new Date().getFullYear()} ${SITE.name}. Todos os direitos reservados.</span><span>Redação: ${esc(SITE.newsroomPhone)}</span></div>`,
-  /* Barra do celular: quatro abas fixas na ilha. O menu fica no botão redondo ao lado (Shell.bubble). */
-  tabbar: () => TABBAR.map(([h, t, i]) => `<a href="#${h}">${icon(i, 22)}<span>${t}</span></a>`).join(""),
-  bubble() { const c = state.user && !state.user.admin ? Mine.counts() : { req: 0, pub: 0 }, n = c.req + c.pub, b = $("bubble");
-    b.innerHTML = `${icon("grid", 22)}<span>Menu</span>${n ? `<i class="dot">${n}</i>` : ""}`; b.setAttribute("aria-label", `Abrir menu${n ? `, ${n} novidades na sua conta` : ""}`);
-    if (n > (Shell.bubble.n ?? n)) Wiggle(b); Shell.bubble.n = n; },
+  /* Barra de abas do celular. "Menu" abre a gaveta com o resto. */
+  /* Barra do celular: só ícones (o nome fica para leitores de tela). Montada uma vez; draw() só troca a aba ativa. */
+  tabbar: () => `${[["inicio", "Início", "home"], ["empregos", "Empregos", "briefcase"], ["publicar", "Publicar", "send"], ["utilidade", "Utilidade", "shield"]].map(([h, t, i]) => `<a href="#${h}" aria-label="${t}">${icon(i, 24)}</a>`).join("")}<button data-act="drawer" aria-label="Menu">${icon("menu", 24)}<i class="dot" hidden></i></button>`,
+  tabDot() { const c = state.user && !state.user.admin ? Mine.counts() : { req: 0, pub: 0 }, n = c.req + c.pub, b = document.querySelector("#tabs [data-act=drawer]"); if (!b) return;
+    const d = b.querySelector(".dot"); d.hidden = !n; d.textContent = n || ""; b.setAttribute("aria-label", `Menu${n ? `, ${n} novidades` : ""}`); },
   left: (side) => `<aside class="side" aria-label="Editorias"><nav class="card side-nav"><h2>Editorias</h2>${CATEGORIES.map((c) => sideLink([`noticias-${catSlug(c.name)}`, c.name, c.icon, catKey(c.name)], c.name === side)).join("")}</nav>
     ${UI.promo("anuncio", "slim")}
     <section class="card about">${CITY_ART}<div><h2>${SITE.city}</h2>Notícias locais feitas por quem vive a cidade.<br><a href="#sobre">Sobre o portal</a></div></section></aside>`,
   right: () => `<aside class="side" aria-label="Destaques"><section class="card"><h2 class="side-title">Principais Notícias</h2>${getNews().length ? UI.rank(getNews().sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 3)) : "As mais lidas aparecem aqui."}</section>
     <section class="card"><h2 class="side-title">Próximos Eventos<a href="#eventos">Ver todos</a></h2>${getEvents().slice(0, 3).map(UI.eventMini).join("") || "Nenhum evento previsto."}</section>
     <section class="promo big">${UI.badge("Publicidade", "", "publicidade")}<h2>Sua marca em destaque na cidade</h2><p>Banners e posts patrocinados para o comércio local, sempre identificados.</p><a class="btn sec sm" href="#anuncie">Ver formatos</a></section></aside>`,
-  /* Menu completo em folha que sobe de baixo (perto do polegar). */
-  drawer: (active) => `<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-t"><div class="grab" data-grab><span class="handle" aria-hidden="true"></span></div>
-    <header class="sheet-head" data-grab><h2 id="sheet-t">Menu</h2><button class="icon-btn" data-act="drawer-close" aria-label="Fechar menu">${icon("x", 22)}</button></header>
-    <div class="sheet-body"><nav class="s-grid" aria-label="Seções">${NAV.map(([h, t, i, c]) => `<a class="s-tile" href="#${h}" data-cat="${c}" ${h === active ? 'aria-current="page"' : ""}>${UI.catIcon(c, 22, "", i)}<span>${t}</span></a>`).join("")}<a class="s-tile" href="#busca" data-cat="marca" data-act="search-open">${UI.catIcon("marca", 22, "", "search")}<span>Buscar</span></a></nav>
-    <h2>Editorias</h2><div class="s-chips">${CATEGORIES.map((c) => `<a class="s-chip" href="#noticias-${catSlug(c.name)}" data-cat="${catKey(c.name)}"><i></i>${c.name}</a>`).join("")}</div>
-    <h2>${state.user ? "Sua conta" : "Acesso"}</h2><div class="s-list">${profileItems()}</div>
-    <h2>Portal</h2><div class="s-list">${MORE.map(menuLink).join("")}</div></div></div>`,
+  drawer: (active) => `<div role="dialog" aria-label="Menu" aria-modal="true"><header><a class="brand" href="#inicio">${BRAND}</a><span class="dr-tools"><button class="icon-btn theme-btn" data-act="theme" aria-label="Alternar tema claro e escuro">${themeIcons(21)}</button><button class="icon-btn" data-act="drawer-close" aria-label="Fechar menu">${icon("x", 24)}</button></span></header><nav>${NAV.map((n) => sideLink(n, n[0] === active)).join("")}${MORE.map((n) => sideLink(n)).join("")}
+    <h2>Editorias</h2>${CATEGORIES.map((c) => sideLink([`noticias-${catSlug(c.name)}`, c.name, c.icon, catKey(c.name)])).join("")}<h2>${state.user ? "Sua conta" : "Acesso"}</h2>${profileItems()}</nav></div>`,
 };
 
 /* Endereço antigo da aba continua funcionando. */

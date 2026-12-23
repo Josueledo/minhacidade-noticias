@@ -118,13 +118,13 @@ const Reader = {
 const newsUrl = (id) => `${location.origin}${location.pathname}#noticia-${id}`;
 async function storyImage(n) {
   const c = document.createElement("canvas"), g = c.getContext("2d"), im = new Image(); c.width = 1080; c.height = 1920;
-  g.fillStyle = "#121A33"; g.fillRect(0, 0, 1080, 1920);
+  g.fillStyle = "#14213D"; g.fillRect(0, 0, 1080, 1920);
   try { im.src = (await DB.photo(n.id).catch(() => null)) || n.image; await im.decode(); const k = Math.max(1080 / im.width, 1150 / im.height), w = im.width * k, h = im.height * k; g.save(); g.beginPath(); g.rect(0, 0, 1080, 1150); g.clip(); g.drawImage(im, (1080 - w) / 2, (1150 - h) / 2, w, h); g.restore(); } catch (e) { /* segue sem foto */ }
   await document.fonts.load("700 60px Inter").catch(() => {});
-  g.font = "600 34px Inter, Arial"; const bw = g.measureText(n.category).width + 56; g.fillStyle = "#2346D6"; g.beginPath(); g.roundRect(80, 1215, bw, 66, 33); g.fill(); g.fillStyle = "#fff"; g.textBaseline = "middle"; g.fillText(n.category, 108, 1249);
+  g.font = "600 34px Inter, Arial"; const bw = g.measureText(n.category).width + 56; g.fillStyle = "#0862C9"; g.beginPath(); g.roundRect(80, 1215, bw, 66, 33); g.fill(); g.fillStyle = "#fff"; g.textBaseline = "middle"; g.fillText(n.category, 108, 1249);
   let size = 72, lines; do { g.font = `700 ${size}px Inter, Arial`; lines = []; let l = ""; for (const w of n.title.split(/\s+/)) { if (l && g.measureText(`${l} ${w}`).width > 920) { lines.push(l); l = w; } else l = l ? `${l} ${w}` : w; } lines.push(l); size -= 4; } while (lines.length > 5 && size > 44);
   lines.forEach((l, i) => g.fillText(l, 80, 1350 + i * (size + 4) * 1.18));
-  g.font = "700 40px Inter, Arial"; g.fillText(SITE.name, 80, 1780); g.font = "400 32px Inter, Arial"; g.fillStyle = "#C9D3FF"; g.fillText("Leia a notícia completa no portal", 80, 1832);
+  g.font = "700 40px Inter, Arial"; g.fillText(SITE.name, 80, 1780); g.font = "400 32px Inter, Arial"; g.fillStyle = "#BBD5F5"; g.fillText("Leia a notícia completa no portal", 80, 1832);
   return new Promise((ok, no) => c.toBlob((b) => b ? ok(new File([b], `noticia-${n.id}.jpg`, { type: "image/jpeg" })) : no(new Error("imagem")), "image/jpeg", 0.9));
 }
 function shareBox(n) {
