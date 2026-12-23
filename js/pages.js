@@ -112,7 +112,7 @@ const Pages = {
   },
   empregos() {
     const f = state.filters.jb || "Todas", list = live("jobs").sort(byDate);
-    return { nav: "empregos", html: UI.pageHead("Empregos", `${plural(list.length, "vaga aberta", "vagas abertas")} em ${SITE.city}. Toque numa vaga para ver os detalhes.`, "", "empregos") + (list.length ? UI.chips("jb", ["Todas", ...new Set(list.map((j) => j.type))], f, "empregos") : "") +
+    return { nav: "empregos", html: UI.pageHead("Empregos", `${plural(list.length, "vaga aberta", "vagas abertas")} em ${SITE.city}.${list.length ? " Toque numa vaga para ver os detalhes." : ""}`, "", "empregos") + (list.length ? UI.chips("jb", ["Todas", ...new Set(list.map((j) => j.type))], f, "empregos") : "") +
       (list.filter((j) => f === "Todas" || j.type === f).map((j, i) => UI.jobCard(j, i === 0)).join("") || UI.empty("Nenhuma vaga aberta", "Novas vagas aparecem aqui.")) + UI.promo("vaga", "wide") };
   },
   busca() {
