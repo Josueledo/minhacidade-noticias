@@ -42,10 +42,18 @@ async function render(keepScroll) {
   if (name === "conta" && !admin && !current.startsWith("conta")) DB.refreshMine();
   if (!DB.ready()) return message("Portal em configuração", "O banco de dados ainda não foi conectado. Volte em breve.");
   if (!DB.isReady(name, arg, admin)) {
-    if ($("main")) $("main").style.opacity = .5; else message("Carregando notícias", "Só um instante.");
-    try { await DB.prepare(name, arg, admin); if (dash) await DB.loadStats(state.filters.days || 30); } catch (e) { console.error(e); if (mine === turn) message("Não foi possível carregar", "Confira sua internet e tente de novo.", `<button class="btn" data-act="retry">Tentar de novo</button>`); return; }
+    /* Mesma tela: só esmaece. Outra tela: depois de 150 ms sem resposta, mostra o esqueleto dela. */
+    const same = $("main") && current && current === location.hash.slice(1), wait = same ? null : setTimeout(() => { if (mine === turn) skeleton(name); }, $("main")?.getAttribute("aria-busy") ? 0 : 150);
+    if ($("main") && !$("main").hasAttribute("aria-busy")) $("main").style.opacity = .5;
+    try { await DB.prepare(name, arg, admin); if (dash) await DB.loadStats(state.filters.days || 30); } catch (e) { console.error(e); clearTimeout(wait); if (mine === turn) message("Não foi possível carregar", "Confira sua internet e tente de novo.", `<button class="btn" data-act="retry">Tentar de novo</button>`); return; }
+    clearTimeout(wait);
   } else if (["noticia", "anuncio", "evento", "classificado"].includes(name)) { try { await DB.prepare(name, arg, admin); } catch (e) { /* mostra o que já está em memória */ } }
   if (mine === turn) draw(keepScroll);
+}
+function skeleton(name) {
+  if (!$("nav").innerHTML) { $("header").innerHTML = Shell.header(); $("nav").innerHTML = Shell.nav(); }
+  if (!$("tabs").children.length) $("tabs").innerHTML = Shell.tabbar();
+  $("layout").className = `wrap layout ${Skel.kind(name) === "home" ? "single home" : "single"}`; $("layout").innerHTML = Skel.main(name); current = "";
 }
 function message(title, text, action = "") {
   if (!$("nav").innerHTML) { $("header").innerHTML = Shell.header(); $("nav").innerHTML = Shell.nav(); }
@@ -117,7 +125,7 @@ const actions = {
   async logout() { await DB.logout().catch(() => {}); DB.forgetPrivate(); state.user = null; state.draft = null; toast("Você saiu da conta"); go("inicio"); },
   async "reset-pass"() {
     const email = $("l-email").value.trim(); if (!email) return fail($("login-form"), "Digite seu e-mail e toque de novo em “Esqueci minha senha”.");
-    try { await DB.resetPassword(email); toast("Se o e-mail estiver cadastrado, o link chega em instantes"); } catch (e) { fail($("login-form"), "Não foi possível enviar. Confira o e-mail digitado."); }
+    try { await DB.resetPassword(email); toast("Se o e-mail estiver cadastrado, o link chega em instantes"); const f = $("login-form"); f.querySelector(".spam-tip")?.remove(); f.insertAdjacentHTML("afterbegin", spamTip("o link").replace('class="spam-tip"', 'class="spam-tip in-form"')); } catch (e) { fail($("login-form"), "Não foi possível enviar. Confira o e-mail digitado."); }
   },
   async del(b) {
     const { store: s, id } = b.dataset, x = DB.get(s, id), name = `“${esc(x[SCHEMA[s].name])}”`;
@@ -125,8 +133,8 @@ const actions = {
     try { await DB.del(s, id); toast("Excluído"); } catch (e) { toast("Não foi possível excluir"); }
     render(true);
   },
-  async "reset-mine"() { try { await DB.resetPassword(state.user.email); toast("Enviamos o link para o seu e-mail"); } catch (e) { toast("Não foi possível enviar agora"); } },
-  async resend(b) { b.disabled = true; try { await DB.resend(); toast("Link enviado de novo"); } catch (e) { toast("Aguarde alguns minutos para pedir outro link"); } },
+  async "reset-mine"() { try { await DB.resetPassword(state.user.email); toast("Link enviado. Se não chegar, olhe a caixa de spam"); } catch (e) { toast("Não foi possível enviar agora"); } },
+  async resend(b) { b.disabled = true; try { await DB.resend(); toast("Link enviado de novo. Olhe também a caixa de spam"); } catch (e) { toast("Aguarde alguns minutos para pedir outro link"); } },
   async "check-verified"() { try { state.user = await DB.recheck(); } catch (e) { /* sem conexão */ } if (state.user.verified) toast("E-mail confirmado"); else toast("Ainda não recebemos a confirmação"); render(); },
   async "del-sub"(b) { if (!await confirmBox("Excluir este envio?", "Se já foi publicado, continua no portal.", "Excluir")) return; try { await DB.delSubmission(b.dataset.id); toast("Envio excluído"); } catch (e) { toast("Não foi possível excluir"); } render(true); },
   async "export-data"(b) { b.disabled = true; try { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(await DB.myData(), null, 2)], { type: "application/json" })); a.download = "meus-dados.json"; a.click(); toast("Arquivo baixado"); } catch (e) { toast("Não foi possível baixar agora"); } b.disabled = false; },
@@ -202,7 +210,6 @@ const idle = () => Date.now() - (+store.get("cc-active") || 0) > IDLE;
 setInterval(() => { if (isAdmin() && idle()) actions.logout(); }, 3e4);
 
 (async () => {
-  message("Carregando notícias", "Só um instante.");
   await DB.open((user, first) => { const left = state.user && !user; state.user = user; if (!first && left) { DB.forgetPrivate(); state.draft = null; render(); } });
   if (isAdmin() && idle()) { await DB.logout(); state.user = null; }
   render();

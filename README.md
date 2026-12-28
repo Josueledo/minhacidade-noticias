@@ -1,4 +1,4 @@
-# Carlos Chagas News
+# Central Carlos Chagas
 
 Portal de notícias locais com painel de administração. HTML, CSS e JavaScript, sem etapa de build. Dados e login no Firebase.
 

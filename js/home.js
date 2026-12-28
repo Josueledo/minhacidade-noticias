@@ -33,7 +33,7 @@ const Home = {
   },
   stay() {
     const u = state.user, cta = u ? `<a class="btn" href="#publicar">${icon("send", 18)}Enviar notícia</a>` : `<a class="btn" href="#cadastro">Criar conta grátis</a>`;
-    return `<section class="stay"><span class="stay-art" aria-hidden="true">${icon("mail", 34)}</span><div><h2>Fique por dentro</h2><p>Siga o ${esc(SITE.name)} no Instagram e mande o que acontece no seu bairro pelo site.</p></div>
+    return `<section class="stay"><span class="stay-art" aria-hidden="true">${icon("mail", 34)}</span><div><h2>Fique por dentro</h2><p>${instaUrl() ? `Siga o ${esc(SITE.name)} no Instagram e mande` : "Mande"} o que acontece no seu bairro pelo site.</p></div>
       <div class="actions">${instaUrl() ? `<a class="btn sec" href="${instaUrl()}" target="_blank" rel="noopener noreferrer">${brandIcon("instagram", 18)}Seguir no Instagram</a>` : ""}${cta}</div></section>`;
   },
 

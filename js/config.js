@@ -1,13 +1,13 @@
 /* Configuração do portal. É o único arquivo que precisa mudar para trocar cidade, contatos ou projeto do Firebase. */
 const SITE = {
   demo: false,
-  name: "Carlos Chagas News",
+  name: "Central Carlos Chagas",
   city: "Carlos Chagas",
   /* Deixe vazio o que ainda não existe: o portal esconde o contato. */
   newsroomEmail: "", newsroomPhone: "(33) 98871-1659",
   salesEmail: "", salesPhone: "(33) 98871-1659",
   whatsapp: "5533988711659", /* só números, com 55 e DDD */
-  instagram: "carloschagasnoticias", /* perfil, sem @ */
+  instagram: "", /* perfil do portal, sem @. Vazio esconde os botões do Instagram até o perfil novo existir. */
   /* Mude a versão sempre que alterar os Termos ou a Política de Privacidade. */
   termsVersion: "2026-12-19b", termsDate: "19 de dezembro de 2026",
 };

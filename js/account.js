@@ -20,11 +20,14 @@ const passOk = (p) => p.length >= 8 && /[A-Za-zÀ-ÿ]/.test(p) && /\d/.test(p);
 const input = (id, label, type, auto, hint = "") => `<div class="field"><label for="${id}">${label}</label><input id="${id}" type="${type}" autocomplete="${auto}">${hint ? `<small>${hint}</small>` : ""}</div>`;
 const authCard = (title, text, form) => ({ layout: "single", title, html: `<section class="card login"><h1>${title}</h1><p>${text}</p>${form}</section>` });
 
+/* Aviso de spam: os e-mails de confirmação e de nova senha às vezes caem na caixa de spam. */
+const spamTip = (what = "o e-mail") => `<span class="spam-tip" role="note">${icon("mail", 20)}<span><b>Não chegou em 2 minutos? Olhe a caixa de Spam ou Lixo eletrônico.</b>Se ${what} estiver lá, toque em "Não é spam" para que os próximos cheguem na sua caixa de entrada.</span></span>`;
+
 /* O que falta para a pessoa poder enviar conteúdo. Devolve "" quando está tudo certo. */
 function accountGate(what) {
   const u = state.user;
   if (!u) return UI.empty(`Entre para ${what}`, "Criar a conta é rápido e gratuito.", `<div class="actions" style="justify-content:center"><a class="btn" href="#cadastro">Criar conta</a><a class="btn sec" href="#entrar">Já tenho conta</a></div>`);
-  if (!u.verified && !u.admin) return UI.empty("Confirme seu e-mail", `Enviamos um link para ${esc(u.email)}. Abra o link e volte aqui. Confira também o spam.`, `<div class="actions" style="justify-content:center"><button class="btn" data-act="check-verified">Já confirmei</button><button class="btn sec" data-act="resend">Enviar de novo</button></div>`);
+  if (!u.verified && !u.admin) return UI.empty("Confirme seu e-mail", `Enviamos um link para <b>${esc(u.email)}</b>. Abra o link e volte aqui.${spamTip()}`, `<div class="actions" style="justify-content:center"><button class="btn" data-act="check-verified">Já confirmei</button><button class="btn sec" data-act="resend">Enviar de novo</button></div>`);
   if (!u.hasProfile && !u.admin) return UI.empty("Complete seu cadastro", "Falta informar seu nome e CPF e aceitar os termos.", `<a class="btn" href="#conta">Completar cadastro</a>`);
   return "";
 }
