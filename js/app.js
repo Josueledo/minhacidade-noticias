@@ -138,6 +138,20 @@ const actions = {
     b.disabled = true; let wait = 60; const label = b.textContent, tick = () => { b.textContent = `Enviar de novo em ${wait}s`; if (wait-- <= 0) { clearInterval(t); b.textContent = label; b.disabled = false; } }, t = setInterval(tick, 1000);
     try { await DB.resend(); state.mailTo = ""; toast("Link enviado de novo. Olhe também a pasta Spam"); tick(); } catch (e) { toast(e.code === "auth/too-many-requests" ? "Já enviamos vários links. Espere alguns minutos e use o mais recente." : "Não foi possível enviar agora. Tente de novo."); tick(); }
   },
+  async google(b) {
+    b.disabled = true;
+    try {
+      state.user = await DB.google(); touch(true); state.mailTo = "";
+      toast(state.user.hasProfile || state.user.admin ? "Você entrou" : "Falta só completar o cadastro");
+      go(isAdmin() ? "painel" : state.user.hasProfile ? (state.back && !state.back.startsWith("painel") ? state.back : "conta") : "conta"); state.back = "";
+    } catch (e) {
+      b.disabled = false; const c = e.code || ""; if (/popup-closed|cancelled-popup/.test(c)) return;
+      toast(/popup-blocked/.test(c) ? "O navegador bloqueou a janela do Google. Permita pop-ups e tente de novo."
+        : /account-exists/.test(c) ? "Esse e-mail já tem conta com senha. Entre com e-mail e senha."
+        : /unauthorized-domain|operation-not-allowed/.test(c) ? "Entrar com Google não está disponível agora. Use e-mail e senha."
+        : /network/.test(c) ? "Sem conexão. Confira a internet e tente de novo." : "Não foi possível entrar com Google. Tente de novo.");
+    }
+  },
   "change-email"() {
     const d = $("dialog"); d.innerHTML = `<form id="email-form" novalidate class="form"><div><h2>Corrigir e-mail</h2><p>Digite o e-mail certo. Mandamos o link de confirmação para ele.</p></div>${input("e-new", "E-mail certo", "email", "email")}<p class="err" role="alert" hidden></p><div class="actions" style="margin:0"><button type="button" class="btn sec" data-act="close-dialog">Cancelar</button><button class="btn">Enviar link</button></div></form>`; d.onclose = null; d.showModal(); $("e-new").focus();
   },
@@ -145,7 +159,7 @@ const actions = {
   async "del-sub"(b) { if (!await confirmBox("Excluir este envio?", "Se já foi publicado, continua no portal.", "Excluir")) return; try { await DB.delSubmission(b.dataset.id); toast("Envio excluído"); } catch (e) { toast("Não foi possível excluir"); } render(true); },
   async "export-data"(b) { b.disabled = true; try { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(await DB.myData(), null, 2)], { type: "application/json" })); a.download = "meus-dados.json"; a.click(); toast("Arquivo baixado"); } catch (e) { toast("Não foi possível baixar agora"); } b.disabled = false; },
   "delete-account"() {
-    const d = $("dialog"); d.innerHTML = `<form id="delete-form" novalidate class="form"><div><h2>Excluir sua conta?</h2><p>Apagamos seu cadastro, seus envios e comentários. Não dá para desfazer.</p></div>${input("d-pass", "Digite sua senha para confirmar", "password", "current-password")}<p class="err" role="alert" hidden></p><div class="actions" style="margin:0"><button type="button" class="btn sec" data-act="close-dialog">Cancelar</button><button class="btn danger">Excluir conta</button></div></form>`; d.onclose = null; d.showModal();
+    const d = $("dialog"); d.innerHTML = `<form id="delete-form" novalidate class="form"><div><h2>Excluir sua conta?</h2><p>Apagamos seu cadastro, seus envios e comentários. Não dá para desfazer.</p></div>${DB.isGoogle() ? `<p>Para confirmar, o Google vai pedir que você escolha sua conta de novo.</p><input type="hidden" id="d-pass" value="">` : input("d-pass", "Digite sua senha para confirmar", "password", "current-password")}<p class="err" role="alert" hidden></p><div class="actions" style="margin:0"><button type="button" class="btn sec" data-act="close-dialog">Cancelar</button><button class="btn danger">Excluir conta</button></div></form>`; d.onclose = null; d.showModal();
   },
   "close-dialog"() { $("dialog").close(); },
   reject(b) {

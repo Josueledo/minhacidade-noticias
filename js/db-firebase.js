@@ -72,7 +72,7 @@ const DB = (() => {
   /* Papel e cadastro vêm do banco; esconder botões é só aparência, quem decide são as regras. */
   const person = async (u) => {
     const get = (c) => fs.collection(c).doc(u.uid).get().catch(() => ({ exists: false })), [a, p] = await Promise.all([get("admins"), get("users")]);
-    return { uid: u.uid, email: u.email, verified: u.emailVerified, admin: a.exists, hasProfile: p.exists && !!p.data().cpf, cpf: p.exists ? p.data().cpf || "" : "", name: a.exists ? "Administrador" : p.exists ? p.data().name : "" };
+    return { uid: u.uid, email: u.email, verified: u.emailVerified, admin: a.exists, hasProfile: p.exists && !!p.data().cpf, cpf: p.exists ? p.data().cpf || "" : "", name: a.exists ? "Administrador" : p.exists ? p.data().name : (u.displayName || "").slice(0, 40) };
   };
 
   return {
@@ -92,6 +92,14 @@ const DB = (() => {
       firebase.initializeApp(FIREBASE_CONFIG); fs = firebase.firestore(); auth = firebase.auth(); auth.languageCode = "pt-BR";
       await new Promise((ok) => { let first = true; auth.onAuthStateChanged(async (u) => { if (busy) return; onUser(u ? await person(u) : null, first); first = false; ok(); }); });
     },
+    /* Entrar com Google: o e-mail já vem confirmado pelo Google, sem esperar mensagem. */
+    async google() {
+      return working(async () => {
+        const p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: "select_account" });
+        await auth.setPersistence("local"); return person((await auth.signInWithPopup(p)).user);
+      });
+    },
+    isGoogle: () => (auth.currentUser?.providerData || []).some((p) => p.providerId === "google.com"),
     async login(email, pass, remember) { return working(async () => { await auth.setPersistence(remember ? "local" : "session"); return person((await auth.signInWithEmailAndPassword(email, pass)).user); }); },
     async signup(name, cpf, email, pass) {
       return working(async () => {
@@ -115,7 +123,8 @@ const DB = (() => {
       return { conta: { email: auth.currentUser.email, criadaEm: auth.currentUser.metadata?.creationTime, ...Object.fromEntries(Object.entries(u).map(([k, v]) => [k, date(v)])) }, envios: await get("submissions"), comentarios: await get("comments") };
     },
     async deleteAccount(pass) {
-      const u = auth.currentUser; await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, pass));
+      const u = auth.currentUser;
+      if (!pass && this.isGoogle()) await u.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider()); else await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, pass));
       const data = await this.myData(), ops = [...data.envios.flatMap((x) => [["del", "submissions", x.id], ...(x.status === "pendente" && x.image ? [["del", "submissionPhotos", x.id]] : [])]), ...data.comentarios.map((x) => ["del", "comments", x.id])];
       for (let i = 0; i < ops.length; i += 200) await write(ops.slice(i, i + 200));
       await fs.collection("users").doc(u.uid).delete(); mem.submissions.clear(); await u.delete();

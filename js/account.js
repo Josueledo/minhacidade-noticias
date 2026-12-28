@@ -23,6 +23,13 @@ const authCard = (title, text, form) => ({ layout: "single", title, html: `<sect
 /* Aviso de spam: os e-mails de confirmação e de nova senha às vezes caem na caixa de spam. */
 const spamTip = (what = "o e-mail") => `<span class="spam-tip" role="note">${icon("mail", 20)}<span><b>Não chegou em 2 minutos? Olhe a caixa de Spam ou Lixo eletrônico.</b>Se ${what} estiver lá, toque em "Não é spam" para que os próximos cheguem na sua caixa de entrada.</span></span>`;
 
+/* Navegador de dentro do Instagram, Facebook ou WhatsApp: o Google não deixa entrar por ele. */
+const inApp = () => /Instagram|FBAN|FBAV|FB_IAB|WhatsApp|Line\/|; wv\)/i.test(navigator.userAgent);
+const googleBtn = (label) => inApp()
+  ? `<p class="gbox">${GOOGLE_G}<span>Para ${label.toLowerCase()} com Google, abra o site no Chrome ou no Safari. No Instagram ou WhatsApp, toque nos <b>três pontinhos</b> e em <b>Abrir no navegador</b>.</span></p>`
+  : `<button type="button" class="btn gbtn" data-act="google">${GOOGLE_G}${label} com Google</button>`;
+const orLine = `<div class="or"><span>ou com e-mail e senha</span></div>`;
+
 /* Botão que abre o e-mail da pessoa já na busca ou na pasta de spam, para quem não sabe procurar. */
 function mailApp(email) {
   const d = (email.split("@")[1] || "").toLowerCase();
@@ -42,6 +49,7 @@ function verifyCard(u) {
     <ol class="verify-steps"><li><span><b>Abra seu e-mail</b>${app ? ` no ${esc(app[0].replace("Abrir o ", ""))}` : ""}.</span></li>
       <li><span><b>Procure a mensagem da Central Carlos Chagas.</b> Se não estiver na caixa de entrada, olhe a pasta <b>Spam</b> ou <b>Lixo eletrônico</b>.</span></li>
       <li><span><b>Toque no link</b> da mensagem. Esta tela muda sozinha quando der certo.</span></li></ol>
+    ${/@(gmail|googlemail)\.com$/i.test(u.email) && !inApp() ? `<div class="gquick"><b>Usa Gmail? Pule esta etapa.</b><span>Entre com a sua conta Google e a confirmação é feita na hora.</span>${googleBtn("Continuar")}</div>` : ""}
     <div class="actions verify-actions">${app ? `<a class="btn" href="${app[1]}" target="_blank" rel="noopener noreferrer">${icon("mail", 18)}${esc(app[0])}</a>` : ""}
       <button class="btn ${app ? "sec" : ""}" data-act="resend">Enviar o link de novo</button><button class="btn sec" data-act="change-email">Errei o e-mail</button></div>
     <p class="verify-wait"><span class="spin" aria-hidden="true"></span>Esperando você tocar no link…</p>
@@ -70,10 +78,10 @@ const readerFields = (kind) => [...(kind === "news" ? [F("title", "Título", "te
   F("rights", kind === "jobs" ? "A vaga é real e tenho autorização para divulgá-la." : "A foto é minha ou tenho autorização para usá-la, e as informações são verdadeiras.", "check")];
 
 Object.assign(Pages, {
-  entrar: () => authCard("Entrar", "Use o e-mail e a senha da sua conta.", `<form class="form" id="login-form" novalidate>${input("l-email", "E-mail", "email", "username")}${input("l-pass", "Senha", "password", "current-password")}
+  entrar: () => authCard("Entrar", "O jeito mais fácil é com a sua conta Google.", `${googleBtn("Entrar")}${orLine}<form class="form" id="login-form" novalidate>${input("l-email", "E-mail", "email", "username")}${input("l-pass", "Senha", "password", "current-password")}
     <label class="check"><input type="checkbox" id="l-keep"><span>Manter conectado neste aparelho</span></label><p class="err" role="alert" hidden></p><button class="btn">Entrar</button>
     <div class="actions" style="justify-content:space-between"><button type="button" class="link" data-act="reset-pass">Esqueci minha senha</button><a class="link" style="display:flex;align-items:center" href="#cadastro">Criar conta</a></div></form>`),
-  cadastro: () => authCard("Criar conta", "Para publicar e comentar no portal.", `<form class="form" id="signup-form" novalidate>${input("s-name", "Nome que aparece no portal", "text", "name")}${cpfField}${input("s-email", "E-mail", "email", "email", "Nunca é mostrado no portal.")}${input("s-pass", "Senha", "password", "new-password", "Pelo menos 8 caracteres, com letras e números.")}
+  cadastro: () => authCard("Criar conta", "Para publicar e comentar no portal. Com o Google é na hora, sem precisar confirmar e-mail.", `${googleBtn("Continuar")}${orLine}<form class="form" id="signup-form" novalidate>${input("s-name", "Nome que aparece no portal", "text", "name")}${cpfField}${input("s-email", "E-mail", "email", "email", "Nunca é mostrado no portal.")}${input("s-pass", "Senha", "password", "new-password", "Pelo menos 8 caracteres, com letras e números.")}
     ${consent}<p class="err" role="alert" hidden></p><button class="btn">Criar conta</button><p style="font-size:var(--fs-sm)">Já tem conta? <a href="#entrar">Entrar</a></p></form>`),
 
   publicar(slug) {

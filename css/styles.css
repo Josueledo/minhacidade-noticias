@@ -652,3 +652,10 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after { tr
 .spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--primary); animation: spin .9s linear infinite; flex: none; } @keyframes spin { to { transform: rotate(360deg); } }
 .verify-help { font-size: var(--fs-sm); border-top: 1px solid var(--border); padding-top: 12px; width: 100%; }
 @media (max-width: 767px) { .verify { padding: var(--xl) var(--lg); } .verify h2 { font-size: var(--fs-xl); } .verify-actions .btn { flex: 1 1 100%; justify-content: center; } }
+
+/* Entrar com Google */
+.gbtn { width: 100%; justify-content: center; gap: 12px; background: var(--surface); color: var(--text); border: 1px solid var(--border); box-shadow: var(--sh-card); min-height: 50px; font-size: var(--fs-base); }
+.gbtn:hover { background: var(--surface-2); color: var(--text); } .login .gbtn { margin-top: 20px; }
+.or { display: flex; align-items: center; gap: 12px; margin: 18px 0 -8px; color: var(--text-muted); font-size: var(--fs-sm); } .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.gbox { display: flex; gap: 12px; align-items: flex-start; margin-top: 20px; padding: 14px 16px; border-radius: var(--r-md); background: var(--surface-2); font-size: var(--fs-sm); line-height: 1.45; } .gbox svg { flex: none; } .gbox b { color: var(--text); }
+.gquick { display: grid; gap: 4px; width: 100%; padding: 16px; border-radius: var(--r-md); background: var(--primary-light); font-size: var(--fs-sm); } .gquick b { color: var(--text); font-size: var(--fs-base); } .gquick .gbtn, .gquick .gbox { margin-top: 10px; }
