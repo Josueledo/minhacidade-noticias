@@ -237,11 +237,11 @@ const Launch = {
   bar() {
     let off = false; try { off = !!localStorage.getItem("cc-launch-bar"); } catch (e) { /* sem armazenamento */ }
     const el = $("launch"); if (off) { el.hidden = true; return; }
-    el.innerHTML = `<div class="wrap"><span><b>Estamos começando!</b> <span class="l-long">Cadastrando moradores, comércios e serviços de ${esc(SITE.city)}; em breve, divulgação para todos.</span><span class="l-short">Cadastrando a cidade.</span></span><button data-act="launch">Saiba mais</button><button class="lx" data-act="launch-hide" aria-label="Fechar aviso">${icon("x", 16)}</button></div>`; el.hidden = false;
+    el.innerHTML = `<div class="wrap"><i class="lic">${icon("megaphone", 18)}</i><span><b>Estamos começando!</b> Cadastrando moradores, comércios e serviços de ${esc(SITE.city)}; em breve, divulgação para todos. <button data-act="launch">Saiba mais</button></span><button class="lx" data-act="launch-hide" aria-label="Fechar aviso">${icon("x", 16)}</button></div>`; el.hidden = false;
   },
   open() {
     const d = $("dialog"); if (d.open) return;
-    d.innerHTML = `<div class="hello">${CACA("h")}<h2>Estamos começando!</h2><p>A <b>${esc(SITE.name)}</b> está na fase de implantação. Estamos cadastrando moradores, comércios e serviços de ${esc(SITE.city)}, e em breve vamos divulgar para toda a população.</p><p>Crie sua conta grátis e saia na frente: publique notícias, eventos, vagas e classificados.</p>
+    d.innerHTML = `<div class="hello">${LOGO()}<h2>Estamos começando!</h2><p>A <b>${esc(SITE.name)}</b> está na fase de implantação. Estamos cadastrando moradores, comércios e serviços de ${esc(SITE.city)}, e em breve vamos divulgar para toda a população.</p><p>Crie sua conta grátis e saia na frente: publique notícias, eventos, vagas e classificados.</p>
       <div class="actions">${state.user ? "" : `<a class="btn cta" href="#cadastro">Criar minha conta grátis</a>`}<button class="btn sec" data-act="close-dialog">Entendi</button></div></div>`;
     d.onclose = null; d.showModal();
     try { localStorage.setItem(Launch.key, "1"); } catch (e) { /* sem armazenamento */ }

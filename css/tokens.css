@@ -2,31 +2,33 @@
 @font-face { font-family: Inter; src: url(../fonts/inter.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
 :root {
   color-scheme: light;
-  /* Paleta dos banners: azul-marinho de base, laranja para ação, amarelo para destaque, creme de apoio. */
-  --primary: #1B4F9C; --primary-dark: #133A75; --primary-light: #E8EFFA; --secondary: #13294B;
-  --btn: #13294B; --btn-hover: #0B1A33; --cta: #C8431A; --cta-hover: #A8360F; --cta-light: #FFEDE4;
-  --accent: #F26B3A; --gold: #FFC845; --gold-light: #FFF3CF; --cream: #FFF6E6;
-  --bg: #F6F7FB; --surface: #FFFFFF; --surface-2: #F1F3F8; --border: #E2E6EF;
-  --text: #13294B; --text-2: #5B6782; --text-muted: #949DB3;
+  /* Paleta: bege de fundo, azul-marinho de base, amarelo-ouro para os botões de cadastro, terracota de apoio. */
+  --primary: #1D4C8F; --primary-dark: #143A70; --primary-light: #E5EBF4; --secondary: #13294B;
+  --btn: #13294B; --btn-hover: #0B1A33; --cta: #E8B13A; --cta-hover: #D99E22; --cta-ink: #13294B; --cta-light: #FBEFD2;
+  --accent: #B4532A; --gold: #E8B13A; --gold-light: #FBEFD2; --cream: #FBF6EC;
+  --bg: #F5F0E6; --surface: #FFFDF8; --surface-2: #EFE8DA; --border: #E4DBCB;
+  --text: #13294B; --text-2: #5A6173; --text-muted: #978F82;
+  --logo-pin: #13294B; --logo-c: #E8B13A; --logo-dot: #F5F0E6;
   --success: #16A36A; --warning: #F59E0B; --danger: #DC3545; --sponsored: #64748B; --sponsored-bg: #E9EEF5;
-  --civic: #13294B; --civic-accent: #FFC845; --footer-bg: #0B1A33;
+  --civic: #13294B; --civic-accent: #E8B13A; --footer-bg: #13294B;
   --cat: var(--primary); --cat-light: var(--primary-light); --cat-dark: var(--primary-dark); /* padrão; as categorias vêm de js/categories.js */
   --font: Inter, Arial, sans-serif;
   --fs-xs: 12px; --fs-sm: 14px; --fs-base: 16px; --fs-lg: 18px; --fs-xl: 22px; --fs-2xl: 28px; --fs-3xl: 36px;
   --xs: 4px; --sm: 8px; --md: 12px; --lg: 16px; --xl: 24px; --xxl: 32px; --xxxl: 48px;
   --r-sm: 6px; --r-btn: 8px; --r-md: 10px; --r-lg: 14px; --r-xl: 18px; --r-pill: 999px;
-  --sh-card: 0 2px 8px rgba(20, 40, 80, .04); --sh-header: 0 2px 8px rgba(20, 40, 80, .03); --sh-hover: 0 5px 18px rgba(20, 40, 80, .09);
+  --sh-card: 0 2px 8px rgba(60, 45, 20, .06); --sh-header: 0 2px 8px rgba(60, 45, 20, .05); --sh-hover: 0 5px 18px rgba(60, 45, 20, .12);
   --max: 1440px; --header-h: 86px; --nav-h: 52px; --pad: 24px; --gap: 24px;
 }
 
 /* Tema escuro: só troca os valores; o resto do CSS usa as mesmas variáveis. */
 [data-theme="dark"] {
   color-scheme: dark;
-  --primary: #6EA4FF; --primary-dark: #4F8BF0; --primary-light: #16294A; --secondary: #1F2D4A;
-  --btn: #2F6FE0; --btn-hover: #255CC2; --cta: #E2622F; --cta-hover: #C8501F; --cta-light: #3A2216;
-  --accent: #F27A4B; --gold: #FFC845; --gold-light: #3A3218; --cream: #1A2236;
-  --bg: #0B1220; --surface: #131C2E; --surface-2: #1A2740; --border: #25324D;
-  --text: #E9EFF9; --text-2: #A3B1C9; --text-muted: #73829C;
+  --primary: #8DB4F0; --primary-dark: #6E9BE0; --primary-light: #1E2A40; --secondary: #1A2236;
+  --btn: #2F64C2; --btn-hover: #2654A8; --cta: #E8B13A; --cta-hover: #F0BF52; --cta-ink: #13294B; --cta-light: #3A3018;
+  --accent: #E08A5E; --gold: #E8B13A; --gold-light: #3A3018; --cream: #1E222C;
+  --bg: #12151C; --surface: #1A1E27; --surface-2: #222733; --border: #2F3542;
+  --text: #F2EDE3; --text-2: #B8B1A4; --text-muted: #857F74;
+  --logo-pin: #F2EDE3; --logo-c: #E8B13A; --logo-dot: #13294B;
   --success: #2FBF84; --warning: #F5A623; --danger: #EF5B68; --sponsored: #A3B1C9; --sponsored-bg: #1E2A42;
   --civic: #14306F; --civic-accent: #FF9AA5; --footer-bg: #070B14;
   --sh-card: 0 2px 10px rgba(0, 0, 0, .35); --sh-header: 0 2px 10px rgba(0, 0, 0, .3); --sh-hover: 0 8px 24px rgba(0, 0, 0, .5);
