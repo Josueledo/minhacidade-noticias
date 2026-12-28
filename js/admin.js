@@ -43,7 +43,7 @@ const Admin = {
   /* ---------- Enviado por leitores ---------- */
   inbox() {
     const list = DB.pending().sort(byDate);
-    return UI.pageHead("Para aprovar", "Enviado pelos leitores. Nada aparece no portal antes de você aprovar.") + (list.length ? `<div class="card rows">${list.map((x) => `<div class="adm-row ${x.image ? "" : "noimg"}">${x.image ? UI.img(x.image) : ""}<div><h3><a href="#painel-enviadas-${esc(x.id)}">${esc(subTitle(x))}</a></h3><div class="meta">Por ${esc(x.author)} · ${timeAgo(x.createdAt)}</div></div><div>${UI.badge(KINDS[kindOf(x)].label)}</div><div class="tools"><a class="btn sm" href="#painel-enviadas-${esc(x.id)}">Revisar</a></div></div>`).join("")}</div>` : UI.empty("Nada para aprovar", "O que os leitores enviarem pela aba Publicar aparece aqui."));
+    return UI.pageHead("Para aprovar", "Enviado pelos leitores. Nada aparece no portal antes de você aprovar.") + (list.length ? `<div class="card rows">${list.map((x) => `<div class="adm-row ${x.image ? "" : "noimg"}">${x.image ? UI.img(x.image) : ""}<div><h3><a href="#painel-enviadas-${esc(x.id)}">${esc(subTitle(x))}</a></h3><div class="meta">Por ${esc(x.author)}${x.byline && x.byline !== x.author ? ` (autor: ${esc(x.byline)})` : ""} · ${timeAgo(x.createdAt)}</div></div><div>${UI.badge(KINDS[kindOf(x)].label)}</div><div class="tools"><a class="btn sm" href="#painel-enviadas-${esc(x.id)}">Revisar</a></div></div>`).join("")}</div>` : UI.empty("Nada para aprovar", "O que os leitores enviarem pela aba Publicar aparece aqui."));
   },
 
   list(type) {
@@ -80,16 +80,16 @@ const Admin = {
   editor(type, id, from = "") {
     const s = SCHEMA[type], isNew = id === "novo", sub = from && DB.get("submissions", from), saved = isNew ? null : DB.get(type, id), route = from ? `painel-enviadas-${from}` : `painel-${type}-${id}`;
     if (from ? sub?.status !== "pendente" : !isNew && !saved) return notFound(from ? "painel-enviadas" : `painel-${type}`).html;
-    if (state.draft?.route !== route) state.draft = { type, id, from, route, v: from ? { ...Admin.blank(type), ...Object.fromEntries(s.fields.flat().filter((f) => sub[f.key] !== undefined).map((f) => [f.key, sub[f.key]])), ...(type === "news" ? { author: sub.author, fromReader: true } : {}) } : { ...(saved || Admin.blank(type)) } };
+    if (state.draft?.route !== route) state.draft = { type, id, from, route, v: from ? { ...Admin.blank(type), ...Object.fromEntries(s.fields.flat().filter((f) => sub[f.key] !== undefined).map((f) => [f.key, sub[f.key]])), ...(type === "news" ? { author: sub.byline || sub.author, fromReader: true } : {}) } : { ...(saved || Admin.blank(type)) } };
     const v = state.draft.v;
-    return (from ? backLink("painel-enviadas", "Para aprovar") : backLink(`painel-${type}`, s.title)) + UI.pageHead(from ? `Revisar ${s.one}` : isNew ? s.neu : `Editar ${s.one}`, from ? `Envio de ${esc(sub.author)} ${timeAgo(sub.createdAt).toLowerCase()}. Corrija o que precisar antes de publicar.` : "") + `<div class="editor"><form class="card form" id="editor" novalidate>
+    return (from ? backLink("painel-enviadas", "Para aprovar") : backLink(`painel-${type}`, s.title)) + UI.pageHead(from ? `Revisar ${s.one}` : isNew ? s.neu : `Editar ${s.one}`, from ? `Envio de ${esc(sub.author)}${sub.byline && sub.byline !== sub.author ? `, assinado como ${esc(sub.byline)},` : ""} ${timeAgo(sub.createdAt).toLowerCase()}. Corrija o que precisar antes de publicar.` : "") + `<div class="editor"><form class="card form" id="editor" novalidate>
       ${s.fields.map((f) => Array.isArray(f) ? `<div class="row">${f.map((x) => Admin.field(x, v[x.key])).join("")}</div>` : Admin.field(f, v[f.key])).join("")}<p class="err" role="alert" hidden></p>
       <div class="actions"><button class="btn" data-status="publicado">${icon("check", 18)}${from ? "Aprovar e publicar" : isNew || v.status === "rascunho" ? "Publicar" : "Salvar alterações"}</button>${from ? `<button type="button" class="btn sec" data-act="reject" data-id="${esc(from)}">Recusar</button>` : `<button class="btn sec" data-status="rascunho">Salvar como rascunho</button>`}</div></form>
       <div class="preview"><h2>Prévia no portal</h2><div id="preview">${Admin.preview()}</div></div></div>`;
   },
 
   preview() {
-    const { type, v } = state.draft, s = SCHEMA[type], x = { id: "previa", ...v, image: v.image || NO_PHOTO };
+    const { type, v } = state.draft, s = SCHEMA[type], x = { id: "previa", ...v, ...(v.byline ? { author: v.byline } : {}), image: v.image || NO_PHOTO };
     s.fields.flat().forEach((f) => { if (!x[f.key] && f.type !== "check") x[f.key] = f.type === "date" ? Admin.today() : f.label; });
     return s.card(x);
   },

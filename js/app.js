@@ -134,7 +134,13 @@ const actions = {
     render(true);
   },
   async "reset-mine"() { try { await DB.resetPassword(state.user.email); toast("Link enviado. Se não chegar, olhe a caixa de spam"); } catch (e) { toast("Não foi possível enviar agora"); } },
-  async resend(b) { b.disabled = true; try { await DB.resend(); toast("Link enviado de novo. Olhe também a caixa de spam"); } catch (e) { toast("Aguarde alguns minutos para pedir outro link"); } },
+  async resend(b) {
+    b.disabled = true; let wait = 60; const label = b.textContent, tick = () => { b.textContent = `Enviar de novo em ${wait}s`; if (wait-- <= 0) { clearInterval(t); b.textContent = label; b.disabled = false; } }, t = setInterval(tick, 1000);
+    try { await DB.resend(); state.mailTo = ""; toast("Link enviado de novo. Olhe também a pasta Spam"); tick(); } catch (e) { toast(e.code === "auth/too-many-requests" ? "Já enviamos vários links. Espere alguns minutos e use o mais recente." : "Não foi possível enviar agora. Tente de novo."); tick(); }
+  },
+  "change-email"() {
+    const d = $("dialog"); d.innerHTML = `<form id="email-form" novalidate class="form"><div><h2>Corrigir e-mail</h2><p>Digite o e-mail certo. Mandamos o link de confirmação para ele.</p></div>${input("e-new", "E-mail certo", "email", "email")}<p class="err" role="alert" hidden></p><div class="actions" style="margin:0"><button type="button" class="btn sec" data-act="close-dialog">Cancelar</button><button class="btn">Enviar link</button></div></form>`; d.onclose = null; d.showModal(); $("e-new").focus();
+  },
   async "check-verified"() { try { state.user = await DB.recheck(); } catch (e) { /* sem conexão */ } if (state.user.verified) toast("E-mail confirmado"); else toast("Ainda não recebemos a confirmação"); render(); },
   async "del-sub"(b) { if (!await confirmBox("Excluir este envio?", "Se já foi publicado, continua no portal.", "Excluir")) return; try { await DB.delSubmission(b.dataset.id); toast("Envio excluído"); } catch (e) { toast("Não foi possível excluir"); } render(true); },
   async "export-data"(b) { b.disabled = true; try { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(await DB.myData(), null, 2)], { type: "application/json" })); a.download = "meus-dados.json"; a.click(); toast("Arquivo baixado"); } catch (e) { toast("Não foi possível baixar agora"); } b.disabled = false; },
@@ -182,13 +188,18 @@ document.addEventListener("submit", async (e) => {
     const name = $("s-name").value.trim(), cpf = digits($("s-cpf").value), email = $("s-email").value.trim(), pass = $("s-pass").value;
     if (name.length < 2 || name.length > 40) return fail(f, "Informe seu nome, com até 40 letras."); if (!cpfOk(cpf)) return fail(f, "CPF inválido. Confira os números."); if (!/^\S+@\S+\.\S+$/.test(email)) return fail(f, "Confira o e-mail.");
     if (!passOk(pass)) return fail(f, "A senha precisa de pelo menos 8 caracteres, com letras e números."); if (!$("s-ok").checked) return fail(f, "Para criar a conta, confirme a idade e aceite os termos.");
-    if (await run(async () => { state.user = await DB.signup(name, cpf, email, pass); }, (c) => /weak|password-does/.test(c) ? "Escolha uma senha mais forte, com letras e números." : "Não foi possível criar a conta com esses dados. Se você já tem conta, entre ou redefina a senha.")) { toast("Conta criada. Confirme seu e-mail"); go("conta"); }
+    if (await run(async () => { state.user = await DB.signup(name, cpf, email, pass); }, (c) => /weak|password-does/.test(c) ? "Escolha uma senha mais forte, com letras e números." : "Não foi possível criar a conta com esses dados. Se você já tem conta, entre ou redefina a senha.")) { toast("Conta criada. Falta confirmar o e-mail"); go("conta"); }
   }
   if (f.id === "profile-form") {
     const name = $("s-name").value.trim(), cpf = digits($("s-cpf").value); if (name.length < 2) return fail(f, "Informe seu nome."); if (!cpfOk(cpf)) return fail(f, "CPF inválido. Confira os números."); if (!$("s-ok").checked) return fail(f, "Confirme a idade e aceite os termos.");
     if (await run(async () => { state.user = await DB.saveProfile(name, cpf); }, () => "Não foi possível salvar.")) { toast("Cadastro completo"); render(); }
   }
   if (f.id === "name-form") { const name = $("p-name").value.trim(); if (name.length < 2) return fail(f, "Informe seu nome."); if (await run(async () => { await DB.rename(name); state.user.name = name; }, () => "Não foi possível salvar.")) { toast("Nome atualizado"); render(true); } }
+  if (f.id === "email-form") {
+    const email = $("e-new").value.trim().toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return fail(f, "Confira o e-mail digitado.");
+    if (email === state.user.email) { $("dialog").close(); return actions.resend(document.querySelector("[data-act=resend]") || document.createElement("button")); }
+    if (await run(() => DB.changeEmail(email), (c) => /already|in-use/.test(c) ? "Esse e-mail já tem uma conta. Entre com ele ou use outro." : /recent-login/.test(c) ? "Por segurança, saia e entre de novo na conta antes de trocar o e-mail." : /invalid-email/.test(c) ? "Confira o e-mail digitado." : /too-many/.test(c) ? "Muitas tentativas. Espere alguns minutos." : "Não foi possível enviar agora. Tente de novo.")) { $("dialog").close(); state.mailTo = email; toast("Link enviado para o e-mail novo"); render(true); }
+  }
   if (f.id === "delete-form") { if (await run(() => DB.deleteAccount($("d-pass").value), (c) => /credential|password/.test(c) ? "Senha incorreta." : "Não foi possível excluir agora. Tente de novo.")) { $("dialog").close(); state.user = null; DB.forgetPrivate(); toast("Conta excluída"); go("inicio"); } }
   if (f.id === "reject-form") { if (await run(() => DB.reject(f.dataset.id, $("r-why").value.trim()), () => "Não foi possível recusar.")) { $("dialog").close(); state.draft = null; toast("Envio recusado"); go("painel-enviadas"); } }
   if (f.id === "comment-form") {
@@ -201,6 +212,16 @@ document.addEventListener("input", (e) => { const t = e.target; if (t.id === "s-
 document.addEventListener("change", (e) => { if (e.target.id === "f-file") takeFile(e.target.files[0]); });
 ["dragover", "dragleave", "drop"].forEach((t) => document.addEventListener(t, (e) => { const d = e.target.closest?.("#drop"); if (!d) return; e.preventDefault(); d.classList.toggle("over", t === "dragover"); if (t === "drop") takeFile(e.dataTransfer.files[0]); }));
 addEventListener("hashchange", () => render());
+
+/* Quem está na tela de confirmação não precisa tocar em nada: o portal confere sozinho se o link foi aberto. */
+async function verifyPoll() {
+  if (verifyPoll.busy || !state.user || state.user.verified || state.user.admin || document.hidden || !document.querySelector("[data-verify-wait]")) return;
+  verifyPoll.busy = true;
+  try { state.user = await DB.recheck(); if (state.user.verified) { state.mailTo = ""; toast("E-mail confirmado. Tudo pronto!"); render(true); } }
+  catch (e) { if (/user-token-expired|user-not-found|invalid-user-token/.test(e.code || "")) { await DB.logout().catch(() => {}); state.user = null; DB.forgetPrivate(); toast("E-mail trocado e confirmado. Entre de novo com o e-mail novo."); go("entrar"); } }
+  finally { verifyPoll.busy = false; }
+}
+setInterval(verifyPoll, 4000); document.addEventListener("visibilitychange", verifyPoll);
 
 /* Administrador sai sozinho depois de 1 hora sem uso, mesmo que feche o navegador. */
 const IDLE = 36e5;

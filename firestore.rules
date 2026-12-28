@@ -70,7 +70,8 @@ service cloud.firestore {
 
     // Notícias, eventos, vagas, classificados e anúncios enviados por leitores: só o autor e o administrador enxergam.
     function category(c) { return c in ['Cidade', 'Trânsito', 'Saúde', 'Educação', 'Esporte', 'Cultura', 'Economia', 'Comunidade']; }
-    function only(fields) { return data().keys().hasOnly(['uid', 'author', 'kind', 'createdAt', 'status'].concat(fields)); }
+    // byline: nome que o leitor escolhe para aparecer como autor (opcional). author é sempre o nome da conta.
+    function only(fields) { return data().keys().hasOnly(['uid', 'author', 'byline', 'kind', 'createdAt', 'status'].concat(fields)) && (!('byline' in data()) || text(data().byline, 2, 60)); }
     function newsOk() {
       return only(['title', 'description', 'body', 'category', 'image'])
         && text(data().title, 10, 110) && text(data().description, 10, 220) && text(data().body, 50, 8000)

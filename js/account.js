@@ -23,11 +23,36 @@ const authCard = (title, text, form) => ({ layout: "single", title, html: `<sect
 /* Aviso de spam: os e-mails de confirmação e de nova senha às vezes caem na caixa de spam. */
 const spamTip = (what = "o e-mail") => `<span class="spam-tip" role="note">${icon("mail", 20)}<span><b>Não chegou em 2 minutos? Olhe a caixa de Spam ou Lixo eletrônico.</b>Se ${what} estiver lá, toque em "Não é spam" para que os próximos cheguem na sua caixa de entrada.</span></span>`;
 
+/* Botão que abre o e-mail da pessoa já na busca ou na pasta de spam, para quem não sabe procurar. */
+function mailApp(email) {
+  const d = (email.split("@")[1] || "").toLowerCase();
+  if (/^(gmail|googlemail)\.com$/.test(d)) return ["Abrir o Gmail", "https://mail.google.com/mail/u/0/#search/in%3Aanywhere+%22Carlos+Chagas%22"];
+  if (/^(hotmail|outlook|live|msn)\.(com|com\.br)$/.test(d)) return ["Abrir o Outlook", "https://outlook.live.com/mail/0/junkemail"];
+  if (/^(yahoo|ymail)\.com(\.br)?$/.test(d)) return ["Abrir o Yahoo Mail", "https://mail.yahoo.com/"];
+  if (/^(icloud|me|mac)\.com$/.test(d)) return ["Abrir o iCloud Mail", "https://www.icloud.com/mail"];
+  if (/^(uol|bol)\.com\.br$/.test(d)) return ["Abrir o e-mail UOL", "https://email.uol.com.br/"];
+  return null;
+}
+/* Tela de confirmação pensada para quem não tem costume: passos curtos, botão que abre o e-mail
+   e a tela muda sozinha quando o link é tocado (app.js confere a cada poucos segundos). */
+function verifyCard(u) {
+  const app = mailApp(u.email), sent = state.mailTo && state.mailTo !== u.email ? state.mailTo : u.email;
+  return `<section class="card verify" data-verify-wait><span class="verify-art" aria-hidden="true">${icon("mail", 30)}</span>
+    <h2>Falta só confirmar seu e-mail</h2><p>Mandamos um link para <b>${esc(sent)}</b>.${sent !== u.email ? " Ao tocar nele, seu e-mail será trocado e confirmado." : ""}</p>
+    <ol class="verify-steps"><li><span><b>Abra seu e-mail</b>${app ? ` no ${esc(app[0].replace("Abrir o ", ""))}` : ""}.</span></li>
+      <li><span><b>Procure a mensagem da Central Carlos Chagas.</b> Se não estiver na caixa de entrada, olhe a pasta <b>Spam</b> ou <b>Lixo eletrônico</b>.</span></li>
+      <li><span><b>Toque no link</b> da mensagem. Esta tela muda sozinha quando der certo.</span></li></ol>
+    <div class="actions verify-actions">${app ? `<a class="btn" href="${app[1]}" target="_blank" rel="noopener noreferrer">${icon("mail", 18)}${esc(app[0])}</a>` : ""}
+      <button class="btn ${app ? "sec" : ""}" data-act="resend">Enviar o link de novo</button><button class="btn sec" data-act="change-email">Errei o e-mail</button></div>
+    <p class="verify-wait"><span class="spin" aria-hidden="true"></span>Esperando você tocar no link…</p>
+    <p class="verify-help">Não chegou depois de 5 minutos, nem no spam? Fale com a redação no <a href="https://wa.me/${SITE.whatsapp}" target="_blank" rel="noopener noreferrer">WhatsApp ${esc(SITE.newsroomPhone)}</a>.</p></section>`;
+}
+
 /* O que falta para a pessoa poder enviar conteúdo. Devolve "" quando está tudo certo. */
 function accountGate(what) {
   const u = state.user;
   if (!u) return UI.empty(`Entre para ${what}`, "Criar a conta é rápido e gratuito.", `<div class="actions" style="justify-content:center"><a class="btn" href="#cadastro">Criar conta</a><a class="btn sec" href="#entrar">Já tenho conta</a></div>`);
-  if (!u.verified && !u.admin) return UI.empty("Confirme seu e-mail", `Enviamos um link para <b>${esc(u.email)}</b>. Abra o link e volte aqui.${spamTip()}`, `<div class="actions" style="justify-content:center"><button class="btn" data-act="check-verified">Já confirmei</button><button class="btn sec" data-act="resend">Enviar de novo</button></div>`);
+  if (!u.verified && !u.admin) return verifyCard(u);
   if (!u.hasProfile && !u.admin) return UI.empty("Complete seu cadastro", "Falta informar seu nome e CPF e aceitar os termos.", `<a class="btn" href="#conta">Completar cadastro</a>`);
   return "";
 }
@@ -40,7 +65,7 @@ const commentForm = (id) => {
 const consent = `<label class="check"><input type="checkbox" id="s-ok"><span>Tenho 18 anos ou mais e aceito os <a href="./#termos" target="_blank" rel="noopener">Termos de uso</a> e a <a href="./#privacidade" target="_blank" rel="noopener">Política de Privacidade</a>.</span></label>`;
 
 /* Campos do formulário do leitor: os mesmos do painel, sem o que só a redação decide. */
-const readerFields = (kind) => [...(kind === "news" ? [F("title", "Título", "text", { max: 110 }), F("description", "Resumo", "area", { rows: 2, max: 220 }), F("category", "Editoria", "select", { options: cats }), F("image", "Foto", "image"),
+const readerFields = (kind) => [...(kind === "news" ? [F("title", "Título", "text", { max: 110 }), F("description", "Resumo", "area", { rows: 2, max: 220 }), F("category", "Editoria", "select", { options: cats }), F("byline", "Autor", "text", { max: 60, required: false, hint: "Nome que aparece como autor da notícia. Deixe em branco para usar o nome da sua conta." }), F("image", "Foto", "image"),
   F("body", "O que aconteceu", "area", { rows: 8, max: 8000, hint: "Conte o quê, onde, quando e quem. Separe os parágrafos com uma linha em branco." })] : SCHEMA[kind].fields),
   F("rights", kind === "jobs" ? "A vaga é real e tenho autorização para divulgá-la." : "A foto é minha ou tenho autorização para usá-la, e as informações são verdadeiras.", "check")];
 
@@ -60,7 +85,7 @@ Object.assign(Pages, {
     const route = `publicar-${slug}`;
     if (state.draft?.route !== route) state.draft = { type: kind, id: "novo", route, reader: true, v: { ...Admin.blank(kind), photo: "", rights: false, ...(kind === "news" ? { author: state.user.name } : {}) } };
     const v = state.draft.v, fields = readerFields(kind).map((f) => Array.isArray(f) ? `<div class="row">${f.map((x) => Admin.field(x, v[x.key])).join("")}</div>` : Admin.field(f, v[f.key])).join("");
-    return { nav: "publicar", html: head + `<form class="card form" id="editor" novalidate><div class="fill" id="fill"><span></span><i><b></b></i></div>${fields}<p class="err" role="alert" hidden></p><div class="actions" style="align-items:center"><button class="btn">${icon("send", 18)}Enviar para aprovação</button><small>Enviado por ${esc(state.user.name)}.</small></div></form>
+    return { nav: "publicar", html: head + `<form class="card form" id="editor" novalidate><div class="fill" id="fill"><span></span><i><b></b></i></div>${fields}<p class="err" role="alert" hidden></p><div class="actions" style="align-items:center"><button class="btn">${icon("send", 18)}Enviar para aprovação</button><small>Enviado pela conta de ${esc(state.user.name)}.</small></div></form>
       <div class="section-head"><h2>Como pode ficar</h2></div><div class="preview" style="position:static"><div id="preview">${Admin.preview()}</div></div>` };
   },
 
@@ -105,13 +130,15 @@ const Reader = {
   async send() {
     const form = $("editor"), v = state.draft.v, t = (k) => String(v[k] || "").trim();
     form.querySelectorAll("[aria-invalid]").forEach((e) => e.removeAttribute("aria-invalid"));
-    const kind = state.draft.type, fields = readerFields(kind).flat(), short = (k, n, m) => t(k) && t(k).length < n ? [k, m] : null, empty = fields.find((f) => f.type !== "check" && !t(f.key));
+    const kind = state.draft.type, fields = readerFields(kind).flat(), short = (k, n, m) => t(k) && t(k).length < n ? [k, m] : null, empty = fields.find((f) => f.type !== "check" && f.required !== false && !t(f.key));
     const bad = (empty && [empty.key, empty.type === "image" ? "Escolha uma foto." : `Preencha: ${empty.label.toLowerCase()}.`])
-      || (kind === "news" && (short("title", 10, "Escreva um título com pelo menos 10 letras.") || short("description", 10, "Escreva um resumo com pelo menos 10 letras.") || short("body", 50, "Conte um pouco mais: o texto precisa de pelo menos 50 letras.")))
+      || (kind === "news" && (short("byline", 2, "Escreva o nome do autor com pelo menos 2 letras.") || short("title", 10, "Escreva um título com pelo menos 10 letras.") || short("description", 10, "Escreva um resumo com pelo menos 10 letras.") || short("body", 50, "Conte um pouco mais: o texto precisa de pelo menos 50 letras.")))
       || (kind === "events" && t("date") < Admin.today() && ["date", "A data do evento já passou."]) || (!v.rights && ["rights", "Marque a confirmação no fim do formulário."]);
     if (bad) { fail(form, bad[1]); $(`f-${bad[0]}`)?.setAttribute("aria-invalid", "true"); $(`f-${bad[0]}`)?.focus(); return; }
     const btn = form.querySelector(".actions .btn"); if (btn.disabled) return; btn.disabled = true;
-    try { await DB.submit({ ...Object.fromEntries(fields.filter((f) => f.key !== "rights").map((f) => [f.key, t(f.key)])), kind, photo: v.photo }, state.user); }
+    const data = { ...Object.fromEntries(fields.filter((f) => f.key !== "rights" && t(f.key)).map((f) => [f.key, t(f.key)])), kind, photo: v.photo };
+    /* Enquanto as regras novas (campo de autor) não estiverem publicadas no Firebase, o autor vai no fim do texto. */
+    try { await DB.submit(data, state.user).catch(async (e) => { if (e.code !== "permission-denied" || !data.byline) throw e; const { byline, ...rest } = data; await DB.submit({ ...rest, body: `${rest.body}\n\nAutor: ${byline}` }, state.user); }); }
     catch (e) { btn.disabled = false; return fail(form, e.code === "permission-denied" ? "Não foi possível enviar. Se você acabou de enviar outro conteúdo, espere 5 minutos e tente de novo." : "Não foi possível enviar. Confira a internet e tente de novo."); }
     state.draft = null; toast("Enviado para aprovação"); go("conta-solicitacoes");
   },

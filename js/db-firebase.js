@@ -64,6 +64,8 @@ const DB = (() => {
   const published = (id) => { const n = mem.news.get(id); return n && n.status !== "rascunho" ? n : null; };
 
   const now = () => firebase.firestore.FieldValue.serverTimestamp();
+  /* Depois de tocar no link do e-mail, a pessoa ganha um botão para voltar ao portal. */
+  const back = () => ({ url: `${location.origin}/#conta` });
   const day = (ago) => new Date(Date.now() - 3 * 36e5 - ago * 864e5).toISOString().slice(0, 10);
   const createProfile = (uid, name, cpf) => fs.collection("users").doc(uid).set({ name, cpf, createdAt: now(), consentAt: now(), consentVersion: SITE.termsVersion });
   const working = async (fn) => { busy = true; try { return await fn(); } finally { busy = false; } };
@@ -94,12 +96,14 @@ const DB = (() => {
     async signup(name, cpf, email, pass) {
       return working(async () => {
         await auth.setPersistence("local"); const { user } = await auth.createUserWithEmailAndPassword(email, pass);
-        await createProfile(user.uid, name, cpf).catch(() => {}); await user.sendEmailVerification().catch(() => {}); return person(user);
+        await createProfile(user.uid, name, cpf).catch(() => {}); await user.sendEmailVerification(back()).catch(() => user.sendEmailVerification().catch(() => {})); return person(user);
       });
     },
     async saveProfile(name, cpf) { const ref = fs.collection("users").doc(auth.currentUser.uid); if ((await ref.get()).exists) await ref.update({ name, cpf, consentAt: now(), consentVersion: SITE.termsVersion }); else await createProfile(auth.currentUser.uid, name, cpf); return person(auth.currentUser); },
     async rename(name) { await fs.collection("users").doc(auth.currentUser.uid).update({ name }); },
-    resend: () => auth.currentUser.sendEmailVerification(),
+    resend: () => auth.currentUser.sendEmailVerification(back()).catch((e) => { if (/unauthorized|invalid-continue/.test(e.code || "")) return auth.currentUser.sendEmailVerification(); throw e; }),
+    /* Troca de e-mail de quem digitou errado: o link vai para o endereço novo e, ao tocar, já fica confirmado. */
+    changeEmail: (email) => auth.currentUser.verifyBeforeUpdateEmail(email, back()),
     async recheck() { await auth.currentUser.reload(); await auth.currentUser.getIdToken(true); return person(auth.currentUser); },
     logout: () => auth.signOut(),
     resetPassword: (email) => auth.sendPasswordResetEmail(email),
