@@ -67,7 +67,9 @@ const DB = (() => {
   /* Depois de tocar no link do e-mail, a pessoa ganha um botão para voltar ao portal. */
   const back = () => ({ url: `${location.origin}/#conta` });
   const day = (ago) => new Date(Date.now() - 3 * 36e5 - ago * 864e5).toISOString().slice(0, 10);
-  const createProfile = (uid, name, cpf) => fs.collection("users").doc(uid).set({ name, cpf, createdAt: now(), consentAt: now(), consentVersion: SITE.termsVersion });
+  /* Um CPF por conta: o cadastro e a reserva do CPF (coleção cpfs) são gravados juntos. Se o CPF já tem dono, as regras recusam tudo. */
+  const createProfile = (uid, name, cpf) => write([["set", "users", uid, { name, cpf, createdAt: now(), consentAt: now(), consentVersion: SITE.termsVersion }], ["set", "cpfs", cpf, { uid }]]);
+  const cpfTaken = (e) => { if (e?.code === "permission-denied") { const x = new Error("cpf-taken"); x.code = "cpf-taken"; throw x; } throw e; };
   const working = async (fn) => { busy = true; try { return await fn(); } finally { busy = false; } };
   /* Papel e cadastro vêm do banco; esconder botões é só aparência, quem decide são as regras. */
   const person = async (u) => {
@@ -104,10 +106,17 @@ const DB = (() => {
     async signup(name, cpf, email, pass) {
       return working(async () => {
         await auth.setPersistence("local"); const { user } = await auth.createUserWithEmailAndPassword(email, pass);
-        await createProfile(user.uid, name, cpf).catch(() => {}); return person(user);
+        try { await createProfile(user.uid, name, cpf).catch(cpfTaken); }
+        catch (e) { if (e.code === "cpf-taken") { await user.delete().catch(() => {}); throw e; } }
+        return person(user);
       });
     },
-    async saveProfile(name, cpf) { const ref = fs.collection("users").doc(auth.currentUser.uid); if ((await ref.get()).exists) await ref.update({ name, cpf, consentAt: now(), consentVersion: SITE.termsVersion }); else await createProfile(auth.currentUser.uid, name, cpf); return person(auth.currentUser); },
+    async saveProfile(name, cpf) {
+      const uid = auth.currentUser.uid, ref = fs.collection("users").doc(uid);
+      if ((await ref.get()).exists) await write([["patch", "users", uid, { name, cpf, consentAt: now(), consentVersion: SITE.termsVersion }], ["set", "cpfs", cpf, { uid }]]).catch(cpfTaken);
+      else await createProfile(uid, name, cpf).catch(cpfTaken);
+      return person(auth.currentUser);
+    },
     async rename(name) { await fs.collection("users").doc(auth.currentUser.uid).update({ name }); },
     resend: () => auth.currentUser.sendEmailVerification(back()).catch((e) => { if (/unauthorized|invalid-continue/.test(e.code || "")) return auth.currentUser.sendEmailVerification(); throw e; }),
     /* Troca de e-mail de quem digitou errado: o link vai para o endereço novo e, ao tocar, já fica confirmado. */
@@ -127,7 +136,7 @@ const DB = (() => {
       if (!pass && this.isGoogle()) await u.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider()); else await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, pass));
       const data = await this.myData(), ops = [...data.envios.flatMap((x) => [["del", "submissions", x.id], ...(x.status === "pendente" && x.image ? [["del", "submissionPhotos", x.id]] : [])]), ...data.comentarios.map((x) => ["del", "comments", x.id])];
       for (let i = 0; i < ops.length; i += 200) await write(ops.slice(i, i + 200));
-      await fs.collection("users").doc(u.uid).delete(); mem.submissions.clear(); await u.delete();
+      await write([["del", "users", u.uid], ...(data.conta.cpf ? [["del", "cpfs", data.conta.cpf]] : [])]); mem.submissions.clear(); await u.delete();
     },
 
     /* Envios dos leitores. O horário no cadastro é conferido pelas regras para limitar a frequência. */

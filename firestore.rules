@@ -27,6 +27,9 @@ service cloud.firestore {
       return c.matches('^[0-9]{11}$') && !c.matches('^(0+|1+|2+|3+|4+|5+|6+|7+|8+|9+)$')
         && a * 10 % 11 % 10 == n(c, 9) && b * 10 % 11 % 10 == n(c, 10);
     }
+    function cpfDoc(c) { return /databases/$(db)/documents/cpfs/$(c); }
+    // O CPF gravado no cadastro precisa estar reservado para esta mesma conta (um CPF por conta).
+    function cpfMine(c) { return getAfter(cpfDoc(c)).data.uid == request.auth.uid; }
     function changed(f) { return data().diff(resource.data).affectedKeys().hasAny([f]); }
 
     // Papel de administrador: só muda pelo console do Firebase.
@@ -37,17 +40,24 @@ service cloud.firestore {
       allow get: if isMe(uid);
       allow create: if isMe(uid)
         && data().keys().hasOnly(['name', 'cpf', 'createdAt', 'consentAt', 'consentVersion'])
-        && cpfOk(data().cpf) && text(data().name, 2, 40) && text(data().consentVersion, 1, 20)
+        && cpfOk(data().cpf) && cpfMine(data().cpf) && text(data().name, 2, 40) && text(data().consentVersion, 1, 20)
         && data().createdAt == request.time && data().consentAt == request.time;
       // Os horários do último envio funcionam como limite: 1 notícia a cada 5 min e 1 comentário a cada 30 s.
       allow update: if isMe(uid)
         && data().diff(resource.data).affectedKeys().hasOnly(['name', 'cpf', 'consentAt', 'consentVersion', 'lastPostAt', 'lastCommentAt'])
         && text(data().name, 2, 40) && text(data().consentVersion, 1, 20)
         // O CPF só pode ser informado uma vez.
-        && (!changed('cpf') || (!('cpf' in resource.data) && cpfOk(data().cpf)))
+        && (!changed('cpf') || (!('cpf' in resource.data) && cpfOk(data().cpf) && cpfMine(data().cpf)))
         && (!changed('consentAt') || data().consentAt == request.time)
         && waited('lastPostAt', 300) && waited('lastCommentAt', 30);
       allow delete: if isMe(uid);
+    }
+    // Reserva de CPF: impede duas contas com o mesmo CPF. Ninguém lê esta lista, nem o administrador pelo site.
+    // Criar sobre um CPF já reservado conta como alteração e é recusado.
+    match /cpfs/{cpf} {
+      allow create: if request.auth != null && data().keys().hasOnly(['uid']) && data().uid == request.auth.uid
+        && cpfOk(cpf) && getAfter(userDoc(request.auth.uid)).data.cpf == cpf;
+      allow delete: if (request.auth != null && resource.data.uid == request.auth.uid) || isAdmin();
     }
     function waited(field, seconds) {
       return !changed(field)
