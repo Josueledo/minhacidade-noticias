@@ -113,6 +113,10 @@ const actions = {
   async more(b) { state.limit += 8; if (DB.hasMore()) { b.disabled = true; try { await DB.loadMore(); } catch (e) { toast("Não foi possível carregar mais"); } } render(true); },
   retry() { render(); },
   top() { scrollTo({ top: 0, behavior: still() ? "auto" : "smooth" }); },
+  hb(b) { const t = document.querySelector(".hb-track"); t.dataset.hold = Date.now(); t.scrollTo({ left: t.clientWidth * b.dataset.i, behavior: still() ? "auto" : "smooth" }); },
+  "hb-step"(b) { const t = document.querySelector(".hb-track"), n = t.children.length, i = Math.round(t.scrollLeft / t.clientWidth); t.dataset.hold = Date.now(); t.scrollTo({ left: t.clientWidth * ((i + +b.dataset.d + n) % n), behavior: still() ? "auto" : "smooth" }); },
+  launch() { Launch.open(); },
+  "launch-hide"() { try { localStorage.setItem("cc-launch-bar", "1"); } catch (e) { /* sem armazenamento */ } $("launch").hidden = true; },
   slide(b) { const s = document.querySelector(".m-slides"); s.scrollTo({ left: s.clientWidth * b.dataset.i, behavior: still() ? "auto" : "smooth" }); },
   view(b) { store.set("mc-view", b.dataset.value); b.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b)); const l = $("news-list"); if (l) morph(() => { l.className = `view-${b.dataset.value}`; }); },
   util(b) { b.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b)); morph(utilFilter); },
@@ -227,6 +231,34 @@ document.addEventListener("change", (e) => { if (e.target.id === "f-file") takeF
 ["dragover", "dragleave", "drop"].forEach((t) => document.addEventListener(t, (e) => { const d = e.target.closest?.("#drop"); if (!d) return; e.preventDefault(); d.classList.toggle("over", t === "dragover"); if (t === "drop") takeFile(e.dataTransfer.files[0]); }));
 addEventListener("hashchange", () => render());
 
+/* Fase de lançamento: faixa no topo e, na primeira visita, uma janela convidando para o cadastro. */
+const Launch = {
+  key: "cc-launch-seen",
+  bar() {
+    let off = false; try { off = !!localStorage.getItem("cc-launch-bar"); } catch (e) { /* sem armazenamento */ }
+    const el = $("launch"); if (off) { el.hidden = true; return; }
+    el.innerHTML = `<div class="wrap"><span><b>Estamos começando!</b> <span class="l-long">Cadastrando moradores, comércios e serviços de ${esc(SITE.city)}; em breve, divulgação para todos.</span><span class="l-short">Cadastrando a cidade.</span></span><button data-act="launch">Saiba mais</button><button class="lx" data-act="launch-hide" aria-label="Fechar aviso">${icon("x", 16)}</button></div>`; el.hidden = false;
+  },
+  open() {
+    const d = $("dialog"); if (d.open) return;
+    d.innerHTML = `<div class="hello">${CACA("h")}<h2>Estamos começando!</h2><p>A <b>${esc(SITE.name)}</b> está na fase de implantação. Estamos cadastrando moradores, comércios e serviços de ${esc(SITE.city)}, e em breve vamos divulgar para toda a população.</p><p>Crie sua conta grátis e saia na frente: publique notícias, eventos, vagas e classificados.</p>
+      <div class="actions">${state.user ? "" : `<a class="btn cta" href="#cadastro">Criar minha conta grátis</a>`}<button class="btn sec" data-act="close-dialog">Entendi</button></div></div>`;
+    d.onclose = null; d.showModal();
+    try { localStorage.setItem(Launch.key, "1"); } catch (e) { /* sem armazenamento */ }
+  },
+  /* Só mostra sozinha uma vez, para quem ainda não tem conta, depois que a página inicial aparece. */
+  auto() { let seen = true; try { seen = !!localStorage.getItem(Launch.key); } catch (e) { /* sem armazenamento */ } if (!seen && !state.user && (location.hash.slice(1) || "inicio") === "inicio") setTimeout(() => { if (!state.user && !$("dialog").open) Launch.open(); }, 1800); },
+};
+
+addEventListener("hashchange", () => { const d = $("dialog"); if (d.open && d.querySelector(".hello")) d.close(); });
+/* Carrossel do topo: passa sozinho a cada 6 s; para quando a pessoa mexe, passa o mouse ou a aba fica escondida. */
+setInterval(() => {
+  const t = document.querySelector(".hb-track"); if (!t || document.hidden || still() || t.matches(":hover") || Date.now() - (+t.dataset.hold || 0) < 12000 || t.offsetParent === null) return;
+  const n = t.children.length, i = Math.round(t.scrollLeft / t.clientWidth); if (n > 1) t.scrollTo({ left: t.clientWidth * ((i + 1) % n), behavior: "smooth" });
+}, 6000);
+document.addEventListener("scroll", (e) => { const t = e.target; if (!t.classList?.contains("hb-track")) return; const i = Math.round(t.scrollLeft / t.clientWidth); t.parentElement.querySelectorAll(".hb-dots button").forEach((d, k) => { if (k === i) d.setAttribute("aria-current", "true"); else d.removeAttribute("aria-current"); }); }, { capture: true, passive: true });
+document.addEventListener("touchstart", (e) => { const t = e.target.closest?.(".hb-track"); if (t) t.dataset.hold = Date.now(); }, { passive: true });
+
 /* Quem está na tela de confirmação não precisa tocar em nada: o portal confere sozinho se o link foi aberto. */
 async function verifyPoll() {
   if (verifyPoll.busy || !state.user || state.user.verified || state.user.admin || document.hidden || !document.querySelector("[data-verify-wait]")) return;
@@ -247,7 +279,7 @@ setInterval(() => { if (isAdmin() && idle()) actions.logout(); }, 3e4);
 (async () => {
   await DB.open((user, first) => { const left = state.user && !user; state.user = user; if (!first && left) { DB.forgetPrivate(); state.draft = null; render(); } });
   if (isAdmin() && idle()) { await DB.logout(); state.user = null; }
-  render();
+  render(); Launch.bar(); Launch.auto();
   /* Conta uma visita por sessão. Administradores não contam. */
   try { if (DB.ready() && !isAdmin() && !sessionStorage.getItem("cc-visit")) { sessionStorage.setItem("cc-visit", "1"); DB.hit(["visits", matchMedia("(max-width: 767px)").matches ? "mobile" : "desktop"]); } } catch (e) { /* sem armazenamento */ }
 })();

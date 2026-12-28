@@ -3,7 +3,21 @@
    atalhos, carrossel de destaques e lista com filtros). As duas versões usam os mesmos dados. */
 const secTitle = (t, href, more = "Ver todas") => `<div class="sec-title"><h2>${t}</h2>${href ? `<a href="#${href}">${more}${icon("right", 14)}</a>` : ""}</div>`;
 const instaUrl = () => SITE.instagram ? `https://www.instagram.com/${SITE.instagram}/` : "";
+/* Banners do carrossel do topo. Para trocar, ponha as imagens em img/banners (1600 e 800 px de largura). */
+const BANNERS = [
+  { img: "promocoes", href: "classificados", alt: "Novidades da semana: promoções perto de você. Veja o que o comércio lançou." },
+  { img: "avaliacoes", href: "conta", alt: "Peça avaliações aos seus clientes! As lojas mais bem avaliadas ganham destaque no ranking." },
+];
 const Home = {
+  /* Carrossel de banners + chamada para cadastro: abrem a página inicial no computador e no celular. */
+  top() {
+    const p = BANNERS, many = p.length > 1;
+    return `<div class="home-top"><section class="hb" aria-roledescription="carrossel" aria-label="Novidades do portal"><div class="hb-track" tabindex="0" aria-live="off">${p.map((x, i) => `<a class="hb-slide" href="#${x.href}" aria-label="${esc(x.alt)}" role="group" aria-roledescription="banner"><img src="img/banners/${x.img}-800.jpg" srcset="img/banners/${x.img}-800.jpg 800w, img/banners/${x.img}-1600.jpg 1600w" sizes="(max-width: 767px) 100vw, 1200px" alt="${esc(x.alt)}" width="1600" height="770" ${i ? 'loading="lazy"' : 'fetchpriority="high"'}></a>`).join("")}</div>
+      ${many ? `<div class="hb-dots">${p.map((x, i) => `<button data-act="hb" data-i="${i}" ${i ? "" : 'aria-current="true"'} aria-label="Banner ${i + 1} de ${p.length}"></button>`).join("")}</div><button class="hb-arrow prev" data-act="hb-step" data-d="-1" aria-label="Banner anterior">${icon("left", 20)}</button><button class="hb-arrow next" data-act="hb-step" data-d="1" aria-label="Próximo banner">${icon("right", 20)}</button>` : ""}</section>
+      ${state.user ? (state.user.admin ? "" : `<a class="join-cta" href="#publicar">${CACA("j")}<span><b>Publique no portal</b><small>Mande notícias, eventos, vagas e classificados de ${esc(SITE.city)}.</small></span><span class="go">Publicar<i>${icon("right", 16)}</i></span></a>`)
+        : `<a class="join-cta" href="#cadastro">${CACA("j")}<span><b>Cadastre-se grátis e saia na frente</b><small>Publique notícias, eventos, vagas e classificados de ${esc(SITE.city)}.</small></span><span class="go">Criar conta<i>${icon("right", 16)}</i></span></a>`}</div>`;
+  },
+  msearch: () => `<div class="m-search"><button class="m-field" data-act="search-toggle" aria-label="Buscar">${icon("search", 18)}<span>Buscar notícias, eventos...</span></button><a class="m-filter" href="#noticias" aria-label="Ver por editoria">${icon("grid", 20)}</a></div>`,
   /* ---------- Computador ---------- */
   desktop(hero, rest) {
     const strip = rest.slice(0, 4), dont = rest.slice(4, 9), more = rest.slice(9, 9 + state.limit), top = [...getNews()].sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 5);
@@ -41,8 +55,7 @@ const Home = {
   mobile(hero, rest) {
     const slides = [hero, ...rest.slice(0, 3)], highlights = rest.length > 4 ? rest.slice(3, 9) : rest.slice(0, 6), list = rest.slice(0, state.limit), ads = getAds();
     const tiles = [["noticias", "Notícias", "news"], ["eventos", "Eventos", "calendar"], ["classificados", "Classificados", "tag"]];
-    return `<div class="m-search"><button class="m-field" data-act="search-toggle" aria-label="Buscar">${icon("search", 18)}<span>Buscar notícias, eventos...</span></button><a class="m-filter" href="#noticias" aria-label="Ver por editoria">${icon("grid", 20)}</a></div>
-      <div class="m-top"><div class="m-slides" tabindex="0" aria-label="Destaques, deslize para o lado">${slides.map((n, i) => `<a class="m-banner" href="#noticia-${esc(n.id)}" style="--bg:url('${esc(n.image)}')"><img src="${esc(n.image)}" alt=""><span class="m-banner-body">${UI.badge(i ? n.category : "Destaque", "solid", n.category)}<b>${esc(n.title)}</b><span class="btn light sm">Ler agora</span></span></a>`).join("")}</div>
+    return `<div class="m-top"><div class="m-slides" tabindex="0" aria-label="Destaques, deslize para o lado">${slides.map((n, i) => `<a class="m-banner" href="#noticia-${esc(n.id)}" style="--bg:url('${esc(n.image)}')"><img src="${esc(n.image)}" alt=""><span class="m-banner-body">${UI.badge(i ? n.category : "Destaque", "solid", n.category)}<b>${esc(n.title)}</b><span class="btn light sm">Ler agora</span></span></a>`).join("")}</div>
       <div class="m-dots">${slides.length > 1 ? slides.map((n, i) => `<button data-act="slide" data-i="${i}" ${i ? "" : 'aria-current="true"'} aria-label="Destaque ${i + 1}"></button>`).join("") : ""}</div></div>
       <div class="m-tiles">${tiles.map(([h, t, i, tag]) => `<a class="m-tile" href="#${h}" data-cat="${h}">${tag ? `<em>${tag}</em>` : ""}${UI.catIcon(h, 20, "", i)}<span>${t}</span></a>`).join("")}</div>
       ${highlights.length ? `${secTitle("Destaques", "noticias")}<div class="m-carousel">${highlights.map((n) => `<article class="card m-card" data-cat="${catKey(n.category)}">${UI.media(n.image, "m-card-img")}<div>${UI.badge(n.category, "", n.category)}<h3><a href="#noticia-${esc(n.id)}">${esc(n.title)}</a></h3><small>${icon("clock", 13)}${timeAgo(n.createdAt)}</small></div></article>`).join("")}</div>` : ""}

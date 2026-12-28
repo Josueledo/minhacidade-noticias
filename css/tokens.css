@@ -2,11 +2,14 @@
 @font-face { font-family: Inter; src: url(../fonts/inter.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
 :root {
   color-scheme: light;
-  --primary: #0862C9; --primary-dark: #064A9B; --primary-light: #E7F0FC; --secondary: #14213D;
-  --bg: #F5F7FC; --surface: #FFFFFF; --surface-2: #F0F3F9; --border: #E1E7F0;
-  --text: #17233D; --text-2: #64748B; --text-muted: #94A3B8;
+  /* Paleta dos banners: azul-marinho de base, laranja para ação, amarelo para destaque, creme de apoio. */
+  --primary: #1B4F9C; --primary-dark: #133A75; --primary-light: #E8EFFA; --secondary: #13294B;
+  --btn: #13294B; --btn-hover: #0B1A33; --cta: #C8431A; --cta-hover: #A8360F; --cta-light: #FFEDE4;
+  --accent: #F26B3A; --gold: #FFC845; --gold-light: #FFF3CF; --cream: #FFF6E6;
+  --bg: #F6F7FB; --surface: #FFFFFF; --surface-2: #F1F3F8; --border: #E2E6EF;
+  --text: #13294B; --text-2: #5B6782; --text-muted: #949DB3;
   --success: #16A36A; --warning: #F59E0B; --danger: #DC3545; --sponsored: #64748B; --sponsored-bg: #E9EEF5;
-  --civic: #0F2C6E; --civic-accent: #FF8A96; --footer-bg: #0A1020;
+  --civic: #13294B; --civic-accent: #FFC845; --footer-bg: #0B1A33;
   --cat: var(--primary); --cat-light: var(--primary-light); --cat-dark: var(--primary-dark); /* padrão; as categorias vêm de js/categories.js */
   --font: Inter, Arial, sans-serif;
   --fs-xs: 12px; --fs-sm: 14px; --fs-base: 16px; --fs-lg: 18px; --fs-xl: 22px; --fs-2xl: 28px; --fs-3xl: 36px;
@@ -19,7 +22,9 @@
 /* Tema escuro: só troca os valores; o resto do CSS usa as mesmas variáveis. */
 [data-theme="dark"] {
   color-scheme: dark;
-  --primary: #2F80ED; --primary-dark: #2468CF; --primary-light: #16294A; --secondary: #1F2D4A;
+  --primary: #6EA4FF; --primary-dark: #4F8BF0; --primary-light: #16294A; --secondary: #1F2D4A;
+  --btn: #2F6FE0; --btn-hover: #255CC2; --cta: #E2622F; --cta-hover: #C8501F; --cta-light: #3A2216;
+  --accent: #F27A4B; --gold: #FFC845; --gold-light: #3A3218; --cream: #1A2236;
   --bg: #0B1220; --surface: #131C2E; --surface-2: #1A2740; --border: #25324D;
   --text: #E9EFF9; --text-2: #A3B1C9; --text-muted: #73829C;
   --success: #2FBF84; --warning: #F5A623; --danger: #EF5B68; --sponsored: #A3B1C9; --sponsored-bg: #1E2A42;

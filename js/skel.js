@@ -1,7 +1,15 @@
 /* Esqueleto de carregamento (skeleton screen): blocos no formato da tela que vem, com um brilho passando.
    Este arquivo é pequeno e carrega antes do Firebase, então o formato do portal aparece na hora,
    enquanto o resto ainda baixa. Depois, app.js usa o mesmo Skel ao abrir uma tela que precisa de dados. */
-const BRAND = `<span class="wordmark"><small>Central</small>Carlos <i>Chagas</i></span>`;
+/* Cacá, o mascote do portal (o mesmo do vídeo), em versão parada para a marca. */
+const CACA = (id = "c") => `<svg class="caca" viewBox="-190 -190 380 460" aria-hidden="true"><defs><linearGradient id="cb${id}" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#4A8FF0"/><stop offset=".55" stop-color="#1F5FC8"/><stop offset="1" stop-color="#173E7A"/></linearGradient></defs>
+<path d="M-170 0A170 170 0 1 1 170 0C170 98 74 166 32 226Q0 264 -32 226C-74 166 -170 98 -170 0Z" fill="url(#cb${id})" stroke="#fff" stroke-width="13" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M-128 -62A142 142 0 0 1 -44 -136" stroke="#fff" stroke-width="17" stroke-linecap="round" fill="none" opacity=".5"/>
+<circle cy="-4" r="124" fill="#fff"/><ellipse cx="-80" cy="28" rx="21" ry="14" fill="#FF9DB0" opacity=".9"/><ellipse cx="80" cy="28" rx="21" ry="14" fill="#FF9DB0" opacity=".9"/>
+<g fill="#13294B"><ellipse cx="-46" cy="-16" rx="17" ry="24"/><ellipse cx="46" cy="-16" rx="17" ry="24"/></g><g fill="#fff"><circle cx="-40" cy="-25" r="6.5"/><circle cx="52" cy="-25" r="6.5"/></g>
+<path d="M-34 36Q0 70 34 36" stroke="#13294B" stroke-width="10" stroke-linecap="round" fill="none"/>
+<g transform="translate(0 150)"><path d="M0 0L-52 -26Q-62 0 -52 26ZM0 0L52 -26Q62 0 52 26Z" fill="#F26B3A" stroke="#fff" stroke-width="7" stroke-linejoin="round"/><circle r="15" fill="#FFC845" stroke="#fff" stroke-width="6"/></g></svg>`;
+const BRAND = `<span class="brand-mark">${CACA("b")}</span><span class="wordmark"><small>Central</small>Carlos <i>Chagas</i></span>`;
 const Skel = (() => {
   const b = (cls, w) => `<span class="sk ${cls}"${w ? ` style="width:${w}"` : ""}></span>`;
   const lines = (n, last = "60%") => Array.from({ length: n }, (_, i) => b("sk-line", i === n - 1 ? last : "")).join("");

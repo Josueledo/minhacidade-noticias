@@ -60,7 +60,7 @@ const Pages = {
     const all = getNews(), hero = all.find((n) => n.featured) || all[0];
     if (!hero) return { nav: "inicio", html: UI.empty("Nenhuma notícia publicada", "As próximas notícias aparecem aqui.") };
     const rest = all.filter((n) => n !== hero);
-    return { nav: "inicio", layout: "single home", html: `<div class="d-only">${Home.desktop(hero, rest)}</div><div class="m-only">${Home.mobile(hero, rest)}</div>` };
+    return { nav: "inicio", layout: "single home", html: `<div class="m-only">${Home.msearch()}</div>${Home.top()}<div class="d-only">${Home.desktop(hero, rest)}</div><div class="m-only">${Home.mobile(hero, rest)}</div>` };
   },
   noticias(cat) {
     const names = CATEGORIES.map((c) => c.name), active = names.find((n) => catSlug(n) === cat) || "Todas";
@@ -160,7 +160,7 @@ const Shell = {
     return `<div class="wrap${greet ? " has-greet" : ""}">${greet}<a class="brand" href="#inicio" aria-label="${SITE.name}, início">${BRAND}</a>
     <form class="search" id="search" role="search"><label class="sr" for="q">Buscar</label><input id="q" type="search" placeholder="Buscar notícias, eventos ou assuntos..." value="${esc(state.q)}" autocomplete="off"><button aria-label="Buscar">${icon("search")}</button></form>
     ${u?.admin ? "" : `<a class="cta-pub" href="#publicar"><span>${icon("send", 18)}</span><b>Envie sua notícia<small>Grátis, com revisão da redação</small></b></a>`}
-    <div class="header-actions"><button class="icon-btn theme-btn" data-act="theme" aria-label="Alternar tema claro e escuro">${themeIcons(21)}</button><button class="icon-btn only-mobile" data-act="search-toggle" aria-label="Buscar">${icon("search", 22)}</button>
+    <div class="header-actions">${u ? "" : `<a class="btn cta head-join" href="#cadastro">Cadastre-se</a>`}<button class="icon-btn theme-btn" data-act="theme" aria-label="Alternar tema claro e escuro">${themeIcons(21)}</button><button class="icon-btn only-mobile" data-act="search-toggle" aria-label="Buscar">${icon("search", 22)}</button>
     <div class="pop"><button class="icon-btn" data-act="menu" data-menu="notif" aria-expanded="false" aria-label="Notificações${unread ? `, ${unread} novas` : ""}">${icon("bell", 22)}${unread ? `<span class="dot">${unread}</span>` : ""}</button>
     <div class="menu notif" id="notif" hidden>${notes ? `<div class="menu-head"><b>Suas solicitações</b>Respostas da redação</div>${notes}<a class="menu-more" href="#conta-solicitacoes">Ver todas</a>` : ""}<div class="menu-head"><b>Notificações</b>Últimas publicações do portal</div>${news.map((n) => `<a class="menu-item" href="#noticia-${esc(n.id)}">${UI.img(n.image)}<span>${esc(n.title)}<small>${esc(n.category)} · ${timeAgo(n.createdAt)}</small></span></a>`).join("")}</div></div>
     <div class="pop profile"><button class="profile-btn" data-act="menu" data-menu="profile" aria-expanded="false" aria-label="Perfil"><i class="avatar" style="font-style:normal">${u ? (u.admin ? "AD" : esc(initials(u.name))) : icon("user", 20)}</i><span>${u ? (u.admin ? "Admin" : esc(u.name.split(" ")[0] || "Conta")) : "Visitante"}</span>${icon("down", 16)}${mineN ? `<span class="dot sm" aria-label="${mineN} novidades na sua conta">${mineN}</span>` : ""}</button>
