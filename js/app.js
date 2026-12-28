@@ -202,7 +202,7 @@ document.addEventListener("submit", async (e) => {
     const name = $("s-name").value.trim(), cpf = digits($("s-cpf").value), email = $("s-email").value.trim(), pass = $("s-pass").value;
     if (name.length < 2 || name.length > 40) return fail(f, "Informe seu nome, com até 40 letras."); if (!cpfOk(cpf)) return fail(f, "CPF inválido. Confira os números."); if (!/^\S+@\S+\.\S+$/.test(email)) return fail(f, "Confira o e-mail.");
     if (!passOk(pass)) return fail(f, "A senha precisa de pelo menos 8 caracteres, com letras e números."); if (!$("s-ok").checked) return fail(f, "Para criar a conta, confirme a idade e aceite os termos.");
-    if (await run(async () => { state.user = await DB.signup(name, cpf, email, pass); }, (c) => /weak|password-does/.test(c) ? "Escolha uma senha mais forte, com letras e números." : "Não foi possível criar a conta com esses dados. Se você já tem conta, entre ou redefina a senha.")) { toast("Conta criada. Falta confirmar o e-mail"); go("conta"); }
+    if (await run(async () => { state.user = await DB.signup(name, cpf, email, pass); }, (c) => /weak|password-does/.test(c) ? "Escolha uma senha mais forte, com letras e números." : "Não foi possível criar a conta com esses dados. Se você já tem conta, entre ou redefina a senha.")) { toast("Conta criada. Tudo pronto!"); go("conta"); }
   }
   if (f.id === "profile-form") {
     const name = $("s-name").value.trim(), cpf = digits($("s-cpf").value); if (name.length < 2) return fail(f, "Informe seu nome."); if (!cpfOk(cpf)) return fail(f, "CPF inválido. Confira os números."); if (!$("s-ok").checked) return fail(f, "Confirme a idade e aceite os termos.");

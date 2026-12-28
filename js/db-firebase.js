@@ -104,7 +104,7 @@ const DB = (() => {
     async signup(name, cpf, email, pass) {
       return working(async () => {
         await auth.setPersistence("local"); const { user } = await auth.createUserWithEmailAndPassword(email, pass);
-        await createProfile(user.uid, name, cpf).catch(() => {}); await user.sendEmailVerification(back()).catch(() => user.sendEmailVerification().catch(() => {})); return person(user);
+        await createProfile(user.uid, name, cpf).catch(() => {}); return person(user);
       });
     },
     async saveProfile(name, cpf) { const ref = fs.collection("users").doc(auth.currentUser.uid); if ((await ref.get()).exists) await ref.update({ name, cpf, consentAt: now(), consentVersion: SITE.termsVersion }); else await createProfile(auth.currentUser.uid, name, cpf); return person(auth.currentUser); },

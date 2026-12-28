@@ -7,8 +7,8 @@ service cloud.firestore {
       return request.auth != null && exists(/databases/$(db)/documents/admins/$(request.auth.uid));
     }
     function isMe(uid) { return request.auth != null && request.auth.uid == uid; }
-    // Conta com e-mail confirmado.
-    function verified() { return request.auth != null && request.auth.token.email_verified == true; }
+    // Conta conectada. A confirmação de e-mail deixou de ser exigida: tudo passa pela aprovação da redação.
+    function verified() { return request.auth != null; }
     function data() { return request.resource.data; }
     function text(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
     function jpeg(v, max) { return v is string && v.size() <= max && v[0:23] == 'data:image/jpeg;base64,'; }

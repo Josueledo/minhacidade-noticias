@@ -60,14 +60,13 @@ function verifyCard(u) {
 function accountGate(what) {
   const u = state.user;
   if (!u) return UI.empty(`Entre para ${what}`, "Criar a conta é rápido e gratuito.", `<div class="actions" style="justify-content:center"><a class="btn" href="#cadastro">Criar conta</a><a class="btn sec" href="#entrar">Já tenho conta</a></div>`);
-  if (!u.verified && !u.admin) return verifyCard(u);
   if (!u.hasProfile && !u.admin) return UI.empty("Complete seu cadastro", "Falta informar seu nome e CPF e aceitar os termos.", `<a class="btn" href="#conta">Completar cadastro</a>`);
   return "";
 }
 const commentForm = (id) => {
   if (isAdmin()) return "";
   if (!state.user) return `<p style="margin-bottom:12px"><a href="#entrar">Entre</a> ou <a href="#cadastro">crie uma conta</a> para comentar.</p>`;
-  if (!state.user.verified || !state.user.hasProfile) return `<p style="margin-bottom:12px">Para comentar, <a href="#conta">confirme seu e-mail e complete o cadastro</a>.</p>`;
+  if (!state.user.hasProfile) return `<p style="margin-bottom:12px">Para comentar, <a href="#conta">complete o cadastro</a>.</p>`;
   return `<form class="form" id="comment-form" data-id="${esc(id)}" novalidate style="margin-bottom:16px"><div class="field"><label for="c-text">Comentar como ${esc(state.user.name)}</label><textarea id="c-text" rows="3" maxlength="500"></textarea></div><p class="err" role="alert" hidden></p><div class="actions" style="align-items:center"><button class="btn">Enviar comentário</button><small>O comentário aparece depois de aprovado pela redação.</small></div></form>`;
 };
 const consent = `<label class="check"><input type="checkbox" id="s-ok"><span>Tenho 18 anos ou mais e aceito os <a href="./#termos" target="_blank" rel="noopener">Termos de uso</a> e a <a href="./#privacidade" target="_blank" rel="noopener">Política de Privacidade</a>.</span></label>`;
@@ -81,7 +80,7 @@ Object.assign(Pages, {
   entrar: () => authCard("Entrar", "O jeito mais fácil é com a sua conta Google.", `${googleBtn("Entrar")}${orLine}<form class="form" id="login-form" novalidate>${input("l-email", "E-mail", "email", "username")}${input("l-pass", "Senha", "password", "current-password")}
     <label class="check"><input type="checkbox" id="l-keep"><span>Manter conectado neste aparelho</span></label><p class="err" role="alert" hidden></p><button class="btn">Entrar</button>
     <div class="actions" style="justify-content:space-between"><button type="button" class="link" data-act="reset-pass">Esqueci minha senha</button><a class="link" style="display:flex;align-items:center" href="#cadastro">Criar conta</a></div></form>`),
-  cadastro: () => authCard("Criar conta", "Para publicar e comentar no portal. Com o Google é na hora, sem precisar confirmar e-mail.", `${googleBtn("Continuar")}${orLine}<form class="form" id="signup-form" novalidate>${input("s-name", "Nome que aparece no portal", "text", "name")}${cpfField}${input("s-email", "E-mail", "email", "email", "Nunca é mostrado no portal.")}${input("s-pass", "Senha", "password", "new-password", "Pelo menos 8 caracteres, com letras e números.")}
+  cadastro: () => authCard("Criar conta", "Para publicar e comentar no portal. É rápido e gratuito.", `${googleBtn("Continuar")}${orLine}<form class="form" id="signup-form" novalidate>${input("s-name", "Nome que aparece no portal", "text", "name")}${cpfField}${input("s-email", "E-mail", "email", "email", "Nunca é mostrado no portal.")}${input("s-pass", "Senha", "password", "new-password", "Pelo menos 8 caracteres, com letras e números.")}
     ${consent}<p class="err" role="alert" hidden></p><button class="btn">Criar conta</button><p style="font-size:var(--fs-sm)">Já tem conta? <a href="#entrar">Entrar</a></p></form>`),
 
   publicar(slug) {
@@ -101,7 +100,6 @@ Object.assign(Pages, {
     const u = state.user; if (!u) return Pages.entrar();
     const head = UI.pageHead("Minha conta", esc(u.email));
     if (u.admin) return { html: head + `<section class="card"><div class="prose"><p>Você entra como <b>administrador</b>. Por segurança, o acesso é encerrado depois de 1 hora sem uso.</p><div class="actions"><button class="btn sec" data-act="reset-mine">Trocar minha senha</button></div></div></section>` };
-    if (!u.verified) return { html: head + accountGate("") };
     if (!u.hasProfile) return { html: head + `<form class="card form" id="profile-form" novalidate><div class="field"><label for="s-name">Nome que aparece no portal</label><input id="s-name" maxlength="40" value="${esc(u.name)}" autocomplete="name"></div>${cpfField}${consent}<p class="err" role="alert" hidden></p><div><button class="btn">Salvar</button></div></form>` };
     tab = ACC_TABS.some((t) => t[0] === tab) ? tab : "solicitacoes";
     Mine.mark(tab);
