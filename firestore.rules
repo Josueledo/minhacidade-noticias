@@ -141,6 +141,65 @@ service cloud.firestore {
       allow delete: if isMe(resource.data.uid) || isAdmin();
     }
 
+    // ---------- Comércio local do app (/app): lojas, produtos e avaliações ----------
+    function hasProfile() { return request.auth != null && 'cpf' in get(userDoc(request.auth.uid)).data; }
+    function num(v) { return v is int || v is float; }
+    function storeOk() {
+      return data().keys().hasOnly(['owner', 'name', 'cat', 'desc', 'phone', 'addr', 'open', 'close', 'days', 'delivery', 'fee', 'img', 'status', 'createdAt', 'updatedAt'])
+        && text(data().name, 2, 50) && data().cat in ['comida', 'mercado', 'roupas', 'beleza', 'farmacia', 'casa', 'pets', 'eletronicos', 'servicos', 'auto', 'agro', 'outros']
+        && text(data().desc, 1, 140) && text(data().phone, 10, 20) && text(data().addr, 1, 120)
+        && data().open.matches('^[0-9]{2}:[0-9]{2}$') && data().close.matches('^[0-9]{2}:[0-9]{2}$')
+        && data().days is list && data().days.size() >= 1 && data().days.size() <= 7
+        && data().delivery is bool && num(data().fee) && data().fee >= 0 && data().fee <= 500
+        && (data().img == '' || jpeg(data().img, 100000)) && data().createdAt is int;
+    }
+    // Loja nova entra "pendente" e só aparece ao público depois que um administrador aprova.
+    match /stores/{sid} {
+      function store() { return get(/databases/$(db)/documents/stores/$(sid)).data; }
+      function owns() { return request.auth != null && store().owner == request.auth.uid; }
+      allow read: if resource.data.status == 'aprovada' || (request.auth != null && resource.data.owner == request.auth.uid) || isAdmin();
+      allow create: if hasProfile() && data().owner == request.auth.uid && data().status == 'pendente' && storeOk();
+      allow update: if isAdmin() || (request.auth != null && resource.data.owner == request.auth.uid
+        && data().owner == resource.data.owner && data().status == resource.data.status && data().createdAt == resource.data.createdAt && storeOk());
+      allow delete: if (request.auth != null && resource.data.owner == request.auth.uid) || isAdmin();
+
+      match /products/{pid} {
+        allow read: if store().status == 'aprovada' || owns() || isAdmin();
+        allow create, update: if (owns() || isAdmin())
+          && data().keys().hasOnly(['name', 'price', 'promo', 'desc', 'img', 'createdAt'])
+          && text(data().name, 2, 60) && num(data().price) && data().price > 0 && data().price < 1000000
+          && num(data().promo) && data().promo >= 0 && data().promo < data().price
+          && data().desc is string && data().desc.size() <= 90
+          && (data().img == '' || jpeg(data().img, 100000)) && data().createdAt is int;
+        allow delete: if owns() || isAdmin();
+      }
+
+      // Quem avaliou: serve só para valer uma avaliação por pessoa. Só a própria pessoa lê, nem a loja nem o administrador.
+      match /ratings/{uid} {
+        allow get: if isMe(uid);
+        allow create: if isMe(uid) && hasProfile() && store().status == 'aprovada' && store().owner != uid
+          && data().keys().hasOnly(['s', 'rid']) && data().s is int && data().s >= 1 && data().s <= 5 && data().rid is string
+          && getAfter(/databases/$(db)/documents/reviews/$(data().rid)).data.s == data().s;
+        allow update: if isMe(uid) && data().keys().hasOnly(['s', 'rid']) && data().rid == resource.data.rid
+          && data().s is int && data().s >= 1 && data().s <= 5
+          && getAfter(/databases/$(db)/documents/reviews/$(data().rid)).data.s == data().s;
+        allow delete: if isMe(uid) && !existsAfter(/databases/$(db)/documents/reviews/$(resource.data.rid));
+      }
+    }
+    // Avaliação pública: nota e comentário, sem nada que identifique quem avaliou.
+    match /reviews/{rid} {
+      function myRating(sid) { return getAfter(/databases/$(db)/documents/stores/$(sid)/ratings/$(request.auth.uid)).data; }
+      allow read: if true;
+      allow create, update: if request.auth != null && hasProfile()
+        && data().keys().hasOnly(['sid', 's', 'x', 't']) && data().sid is string
+        && data().s is int && data().s >= 1 && data().s <= 5 && data().x is string && data().x.size() <= 300
+        && data().t == request.time && (resource == null || data().sid == resource.data.sid)
+        && myRating(data().sid).rid == rid && myRating(data().sid).s == data().s;
+      allow delete: if isAdmin() || (request.auth != null
+        && get(/databases/$(db)/documents/stores/$(resource.data.sid)/ratings/$(request.auth.uid)).data.rid == rid
+        && !existsAfter(/databases/$(db)/documents/stores/$(resource.data.sid)/ratings/$(request.auth.uid)));
+    }
+
     // Acessos: um documento por dia, só com totais. Não guarda nada sobre quem acessou.
     match /stats/{day} {
       function today() {
