@@ -17,12 +17,12 @@ Para dar acesso a outra pessoa, repita os passos 4 e 5. A chave em `js/config.js
 
 Todos entram pela mesma tela (**Entrar**). Quem tem o UID na coleção `admins` recebe o painel; os demais entram como leitores e podem enviar notícias, eventos, vagas e anúncios e comentar. Classificados são combinados pelo WhatsApp. Nada enviado por leitor aparece sem aprovação.
 
-## App de comércio (/app) e homologação (/homologacao)
+## Site principal e portal antigo
 
-- `app/index.html`: versão real do app Central Carlos Chagas (Início com lojas e ofertas, Marketplace, Feed). Usa o mesmo Firebase, as mesmas contas (com CPF) e as mesmas regras do portal. Lê `js/config.js` e o SDK em `js/vendor/`.
-- `homologacao/index.html`: cópia de demonstração, com dados fictícios salvos só no navegador. Serve para testar ideias sem mexer na versão real. Não aparece no Google.
-- Classificados, vagas, notícias e eventos enviados pelo app entram em `submissions` e são aprovados no painel do portal, como hoje.
-- Lojas novas entram como "pendente". Quem é administrador aprova ou recusa em **Minha conta** dentro do app.
+- `index.html`: o site principal, o app Central Carlos Chagas (Início com lojas e ofertas, Marketplace, Feed). Usa o mesmo Firebase, as mesmas contas (com CPF) e as mesmas regras. Lê `js/config.js` e o SDK em `js/vendor/`.
+- `portal.html`: o portal antigo, fora do ar para o público (não aparece no Google). Continua aqui porque tem o painel de administração (aprovar notícias, eventos, classificados, vagas e comentários, publicar notícias e anúncios), os Termos de uso e a Política de Privacidade. Os links antigos `#termos`, `#privacidade`, `#utilidade` e `#painel` abrem nele.
+- `app/`: só redireciona para o site principal, para quem tiver o link antigo.
+- Lojas novas entram como "pendente". Quem é administrador aprova ou recusa em **Minha conta**.
 - Avaliações: a nota e o comentário ficam em `reviews`, sem identificar quem avaliou. O vínculo com a pessoa fica em `stores/{loja}/ratings/{uid}` só para valer uma avaliação por conta, e só a própria pessoa lê.
 - Depois de mudar `firestore.rules`, publique as regras (no Cloud Shell, dentro da pasta do repositório): `bash tools/publicar_regras.sh`. Sem isso, as lojas e avaliações não carregam.
 
@@ -41,7 +41,7 @@ Todos entram pela mesma tela (**Entrar**). Quem tem o UID na coleção `admins` 
 
 ## Publicar uma mudança
 
-Ao alterar arquivos em `js/` ou `css/`, troque também o número `?v=` em `index.html`. Sem isso, o leitor pode ver a versão antiga por alguns minutos.
+Ao alterar arquivos em `js/` ou `css/`, troque também o número `?v=` em `portal.html`. Sem isso, o leitor pode ver a versão antiga por alguns minutos.
 
 ## Arquivos
 
